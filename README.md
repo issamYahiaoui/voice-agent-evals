@@ -1,9 +1,220 @@
+<p align="center">
+  <img src="assets/banner-light.svg#gh-light-mode-only" alt="Caller: regression tests for voice agents with pre-recorded callers" width="100%">
+  <img src="assets/banner-dark.svg#gh-dark-mode-only" alt="Caller: regression tests for voice agents with pre-recorded callers" width="100%">
+</p>
+
 # 📞 Caller
 
 Regression tests for voice agents with pre-recorded callers, so the same call is placed the same way every time.
 
+[![CI](https://github.com/issamYahiaoui/voice-agent-evals/actions/workflows/ci.yml/badge.svg)](https://github.com/issamYahiaoui/voice-agent-evals/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+<p align="center">
+  <img src="assets/demo.gif" alt="Terminal: caller run executes four scenarios on the loopback fake agent and prints, per turn, the reply latency, what the agent said and which tools it called; pytest then runs the same scenario files." width="900">
+</p>
+
+[Still image](assets/demo-still.png) · [Walkthrough video (1.5 min)](docs/walkthrough.mp4) · Live site: set by the deploy job on the first release (see [Deploy](#deploy))
+
+## Quickstart
+
+```bash
+git clone https://github.com/issamYahiaoui/voice-agent-evals && cd voice-agent-evals
+uv sync --all-extras
+uv run caller run scenarios --report out/report.html
+```
+
+That places four calls against the in-process fake agent, prints a terminal report and writes a
+self-contained HTML report with the call audio. No keys, no servers. `uv run pytest scenarios`
+runs the same files as tests.
+
+## The headline number
+
+<!-- HEADLINE:START -->
+**Reply latency is measured to within 1.2 ms (p95)** of a known 1000 ms delay on loopback, and to within 3.0 ms through a real Pipecat websocket bot, where the difference includes the real transport delay.
+A 19 s two-turn scenario runs in 132 ms (p50) on loopback, because the fake agent runs on virtual time.
+
+Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `c8c9083a7b35`, 2026-12-01).
+<!-- HEADLINE:END -->
+
+## By the numbers
+
+<!-- STATS:START -->
+| | Number | How it was measured |
+|---|---|---|
+| Library code | 1,999 lines of Python (+ 134 Jinja) | `scc src` |
+| Test code | 660 lines of Python | `scc tests` |
+| Tests | 69 (90.4% line coverage, suite runs in 62.2 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Runtime dependencies | 5 direct | `[project].dependencies` |
+| Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
+| Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
+| Latency measurement error, Pipecat | p50 2.16 ms, p95 2.96 ms | same, through a Pipecat websocket bot on localhost, 30 runs |
+
+Regenerate with `make bench stats`; CI fails if this table is out of date. Raw results: [`bench/results.json`](bench/results.json).
+<!-- STATS:END -->
+
+## How it works
+
+```mermaid
+flowchart LR
+  Y["scenario.call.yaml<br/>recorded caller WAVs<br/>expectations per turn"] --> C["synthetic caller<br/>20 ms ticks"]
+  C -- "caller audio" --> T{"transport port"}
+  T --> L["loopback<br/>scripted fake agent<br/>virtual clock"]
+  T --> K["LiveKit room<br/>your LiveKit Agents bot"]
+  T --> P["Pipecat websocket<br/>your Pipecat bot"]
+  L & K & P -- "agent audio + tool calls" --> C
+  C --> A["timeline analysis<br/>latency, barge-in"]
+  A --> S["STT port<br/>tone fake or OpenAI-compatible"]
+  S --> J["assertions<br/>judge port for meaning"]
+  J --> R["terminal report · HTML report · C1 trajectories"]
+```
+
+1. A scenario lists caller turns. Each turn is a WAV recorded once and committed, plus what
+   must happen after it. Nothing is synthesised at test time.
+2. The synthetic caller joins the call through a transport and plays each turn in 20 ms frames
+   at real pace. It waits for the agent to finish, pauses and speaks, or, for a barge-in turn,
+   cuts in once the agent has been talking for `after_ms`.
+3. Everything both sides send is stamped on one clock. After the call, the timeline gives each
+   turn's reply latency (end of caller speech to first agent audio) and, for barge-in turns,
+   how long the agent took to stop.
+4. The agent's audio per turn is transcribed, and every expectation is checked.
+
+A scenario:
+
+```yaml
+version: 1
+name: order-status
+language: en
+agent_speaks_first: true
+never_say: [as an ai]
+turns:
+  - audio: ../fixtures/audio/en_order_status.wav   # "Where is my order forty two?"
+    expect:
+      - tool_called: { name: lookup_order, arguments: { order_id: "42" } }
+      - said: ships today                            # or { pattern: ... } or { meaning: ... }
+      - respond_within_ms: 1500
+  - audio: ../fixtures/audio/en_change_address.wav
+    barge_in: { after_ms: 1200, stop_within_ms: 400 }
+    expect:
+      - said: new address
+```
+
+Assertions: `said` (text, regex, or meaning via a judge), `never_said` (per turn, or
+`never_say` for the whole call), `tool_called` with an argument subset, `tool_not_called`,
+`respond_within_ms`, and `barge_in`.
+
+### Pointing it at your agent
+
+| Transport | How the caller connects | What your agent adds |
+|---|---|---|
+| `loopback` | In-process scripted fake agent (`fake_agent:` in the scenario) | Nothing; this is for CI and for testing Caller itself |
+| `livekit` | Joins a fresh room as participant `caller`, publishes the WAV as its microphone, subscribes to the agent | Tool calls as text streams on `caller.tool_calls` (5 lines, see [`examples/livekit_agent`](examples/livekit_agent/agent.py)) |
+| `pipecat` | Websocket client to `SingleClientWebsocketServerTransport` with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
+
+```bash
+docker compose up        # LiveKit dev server + sample agent + the caller; writes out/report.html
+uv run caller run scenarios/order_status.call.yaml --transport pipecat   # against a running bot
+```
+
+For a real agent, set `CALLER_STT=openai` (any OpenAI-compatible transcription endpoint, with
+`CALLER_OPENAI_BASE_URL` and `CALLER_OPENAI_API_KEY`) and `CALLER_JUDGE=openai` for `meaning`
+checks. All settings are in [`.env.example`](.env.example).
+
+From Python:
+
+```python
+async def test_order_status(caller):  # fixture from the pytest plugin
+    result = await caller("scenarios/order_status.call.yaml")
+    assert result.passed, result.failures
+    assert result.outcomes[1].latency_ms < 1200
+```
+
+`caller run --trajectories DIR` writes each call as a C1 trajectory for
+[`agent-trajectory-evals`](https://github.com/issamYahiaoui/agent-trajectory-evals).
+
+## Design decisions and tradeoffs
+
+- **Recorded callers, not synthesised ones.** The caller audio is the same bytes on every run,
+  so a change in the result is a change in the agent. The cost: changing what a caller says
+  means recording a new fixture ([`scripts/make_fixtures.sh`](scripts/make_fixtures.sh)).
+- **A fake agent that speaks in tones.** The loopback agent encodes its text as DTMF-like tone
+  pairs, which a tone decoder reads back exactly, including through Opus in a LiveKit room.
+  CI checks real text without a speech model. Fake speech is slow (80 ms per character).
+  ([ADR 2](docs/adr/0002-tone-speech-fakes.md))
+- **Virtual time on loopback.** The caller runs in 20 ms ticks on a clock port; loopback uses a
+  clock that only moves when the caller sleeps, so a 19 s call takes about 130 ms and is
+  identical every run. ([ADR 3](docs/adr/0003-clock-and-timestamps.md))
+- **Timestamps were measured, not assumed.** The benchmark against a known reply delay caught
+  a 38 ms bias in the first version of the Pipecat path; the fix is in ADR 3.
+- **Agents report tool calls.** Tool use cannot be heard, so agents opt in with a small JSON
+  message. ([ADR 4](docs/adr/0004-tool-calls-and-trajectories.md))
+- **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
+  transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
+- **One HTML file per run** with the call audio embedded, so a CI artifact is enough to hear
+  a failure. ([ADR 5](docs/adr/0005-reports.md))
+
+## Comparison
+
+| | Caller | [voicecheck](https://github.com/sujitnoronha/voicecheck) | [Pipecat evals](https://github.com/pipecat-ai/pipecat/tree/main/src/pipecat/evals) | [LiveKit Agents testing](https://docs.livekit.io/testing/unit-tests/) |
+|---|---|---|---|---|
+| Frameworks | LiveKit and Pipecat, one scenario format | LiveKit, Daily/Pipecat, VAPI, Retell | Pipecat | LiveKit Agents |
+| Caller input | Committed WAV recordings | TTS at test time, or a WAV file provider | Synthesised text, or recorded audio per turn | Text (`session.run(user_input=...)`) |
+| Runs with no keys and no server | Yes, scripted fake agent on virtual time | Echo transport with canned replies | Needs a Pipecat bot | Needs an LLM for the agent and judge |
+| Latency and barge-in assertions | Yes, with the measurement error benchmarked | Yes (first byte, interrupt) | Event-level checks | No audio timing (text turns) |
+| Report | One HTML file with call audio, timeline, failures | HTML reports, SQLite, live dashboard | Terminal and result files | pytest output |
+| Beyond that | C1 trajectory export | Personas, audio degradation, load and soak tests, many judges | Persona simulations | Tool mocks, eight built-in judges, simulations |
+
+voicecheck covers more ground: personas, noise and packet loss, load testing, a dashboard.
+LiveKit's own tests are the right tool for turn logic and tool use without audio. Pipecat's
+evals already play recorded user audio against a Pipecat bot. Caller's narrower point is one
+deterministic scenario format across both frameworks, a fake agent that makes the whole call
+exact in CI, timing assertions whose error is measured, and one report you can listen to. If
+that gap closes upstream, contribute there instead.
+
+## When not to use this
+
+- **Conversation quality at scale.** Caller replays fixed callers; it does not explore. Use
+  persona simulations (voicecheck, LiveKit or Pipecat simulations) to find new failures.
+- **Telephony.** No SIP, no PSTN, no codecs like G.711. Test the media path elsewhere.
+- **Load testing and audio quality scoring.** Out of scope.
+- **Fast-changing scripts.** Every caller line is a recording; if your test inputs change
+  daily, text-level tests are cheaper.
+- **Exact semantic grading in CI without keys.** The keyword judge is a stand-in; `meaning`
+  checks need a real judge (`CALLER_JUDGE=openai`).
+
 > [!NOTE]
-> Under construction. See `SPEC.md` for what is being built and `ROADMAP.md` for progress.
+> The LiveKit scenario runs in CI against a LiveKit dev server and the sample agent in its
+> scripted mode. The sample agent's `pipeline` mode (real STT, LLM and TTS through LiveKit
+> Inference) needs LiveKit Cloud credentials and is not run in CI.
+
+## Deploy
+
+Each release regenerates the demo and walkthrough from [`demo/`](demo/), then deploys a static
+site (docs, demo, walkthrough, latest report) to Cloudflare Workers static assets with
+[`wrangler.jsonc`](wrangler.jsonc), and smoke-tests it. The deploy job is skipped with a notice
+when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Set the repository
+variable `SITE_URL` to pin the URL the smoke test checks.
+
+## Development
+
+```bash
+make install      # uv sync --all-extras --all-groups, pnpm install
+make lint typecheck test
+make bench stats  # benchmark, then regenerate the table above
+make demo walkthrough site
+```
+
+Conventional commits are enforced in CI. Merging to `main` cuts a release with
+semantic-release and updates [`CHANGELOG.md`](CHANGELOG.md); versions stay below 1.0.0.
+
+## Roadmap
+
+v1 is in [`ROADMAP.md`](ROADMAP.md). What comes next, ranked, is in [`BACKLOG.md`](BACKLOG.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 <!-- SERIES:START -->
 ## Part of a series
