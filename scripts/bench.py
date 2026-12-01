@@ -85,9 +85,9 @@ async def latency_errors(transport: Transport, scenario: Scenario, runs: int) ->
 async def pipecat_errors(scenario: Scenario, runs: int) -> list[float]:
     import socket
 
+    from examples.pipecat_bot.bot import build_worker
     from pipecat.workers.runner import WorkerRunner
 
-    from examples.pipecat_bot.bot import build_worker
     from voice_agent_evals.adapters.pipecat_transport import PipecatTransport
 
     assert scenario.fake_agent is not None
@@ -135,7 +135,9 @@ def machine() -> dict[str, Any]:
 
 def commit() -> str:
     try:
-        return subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True
+        ).strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
@@ -156,30 +158,35 @@ async def main() -> None:
         "date": dt.datetime.now(dt.UTC).strftime("%Y-%m-%d"),
         "machine": machine(),
         "warmup_runs": WARMUP,
-        "known_delay_ms": ENDPOINT_SILENCE_MS + (known_delay.fake_agent.replies[0].delay_ms
-                                                 if known_delay.fake_agent else 0),
+        "known_delay_ms": ENDPOINT_SILENCE_MS
+        + (known_delay.fake_agent.replies[0].delay_ms if known_delay.fake_agent else 0),
         "benchmarks": {},
     }
     raw = await run_times(order_status, args.runs)
     results["benchmarks"]["scenario_run_time_ms"] = {
-        "what": "wall time to run scenarios/order_status.call.yaml (19 s call, 2 turns) on loopback",
-        **summary(raw), "raw": [round(v, 3) for v in raw],
+        "what": "wall time to run scenarios/order_status.call.yaml (19 s, 2 turns) on loopback",
+        **summary(raw),
+        "raw": [round(v, 3) for v in raw],
     }
     raw = await latency_errors(LoopbackTransport(realtime=True), known_delay, args.runs)
     results["benchmarks"]["latency_error_loopback_ms"] = {
         "what": "measured minus scripted reply latency, loopback on the monotonic clock",
-        **summary(raw), "raw": [round(v, 3) for v in raw],
+        **summary(raw),
+        "raw": [round(v, 3) for v in raw],
     }
     if not args.skip_pipecat:
         raw = await pipecat_errors(known_delay, args.runs)
         results["benchmarks"]["latency_error_pipecat_ms"] = {
-            "what": "measured minus scripted reply latency, real Pipecat websocket bot on localhost",
-            **summary(raw), "raw": [round(v, 3) for v in raw],
+            "what": "measured minus scripted reply latency, Pipecat websocket bot on localhost",
+            **summary(raw),
+            "raw": [round(v, 3) for v in raw],
         }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     for name, data in results["benchmarks"].items():
-        print(f"{name:<30} p50 {data['p50']:>8} ms   p95 {data['p95']:>8} ms   ({data['runs']} runs)")
+        print(
+            f"{name:<30} p50 {data['p50']:>8} ms   p95 {data['p95']:>8} ms   ({data['runs']} runs)"
+        )
 
 
 if __name__ == "__main__":

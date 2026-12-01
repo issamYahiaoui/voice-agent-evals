@@ -26,7 +26,9 @@ test: ## the test suite (no keys, no servers needed)
 	uv run pytest
 
 test-cov: ## tests with coverage, writes coverage.xml
-	uv run pytest --cov --cov-report=term --cov-report=xml
+	uv run coverage run -m pytest
+	uv run coverage report
+	uv run coverage xml
 
 report: ## HTML report of the bundled scenarios on loopback
 	uv run caller run scenarios --transport loopback --report out/report.html
