@@ -1,0 +1,26 @@
+# Used by the walkthrough video: an agent that keeps talking when the caller cuts in.
+version: 1
+name: barge-in-ignored
+description: The agent talks over the caller; the barge-in check fails.
+language: en
+agent_speaks_first: true
+turns:
+  - audio: ../fixtures/audio/en_order_status.wav
+    transcript: Hi, I am calling about order forty two. Where is it?
+    expect:
+      - tool_called: lookup_order
+  - audio: ../fixtures/audio/en_change_address.wav
+    transcript: Sorry, wait. Can I change the delivery address?
+    barge_in: { after_ms: 1200, stop_within_ms: 400 }
+    expect:
+      - said: new address
+fake_agent:
+  greeting: thanks for calling acme. how can i help?
+  replies:
+    - say: order 42 left our warehouse on monday and is now with the courier who will deliver it on friday.
+      delay_ms: 400
+      stops_on_barge_in: false
+      tool_calls:
+        - { name: lookup_order, arguments: { order_id: "42" } }
+    - say: sure. what is the new address?
+      delay_ms: 350
