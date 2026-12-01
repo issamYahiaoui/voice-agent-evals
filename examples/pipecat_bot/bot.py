@@ -1,0 +1,114 @@
+"""A Pipecat bot driven by the scripted fake agent, behind Pipecat's websocket transport.
+
+It is the system under test for the Pipecat transport: real Pipecat pipeline, real websocket
+transport and protobuf serializer, no models or keys. Swap `ScriptedAgentProcessor` for STT,
+LLM and TTS services to test a real bot the same way.
+
+    uv run --extra pipecat python examples/pipecat_bot/bot.py scenarios/order_status.call.yaml
+"""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+import time
+from pathlib import Path
+
+from pipecat.frames.frames import (
+    CancelFrame,
+    EndFrame,
+    Frame,
+    InputAudioRawFrame,
+    OutputAudioRawFrame,
+    OutputTransportMessageUrgentFrame,
+    StartFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineWorker
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.serializers.protobuf import ProtobufFrameSerializer
+from pipecat.transports.websocket.server import (
+    SingleClientWebsocketServerParams,
+    SingleClientWebsocketServerTransport,
+)
+from pipecat.workers.runner import WorkerRunner
+
+from voice_agent_evals.adapters.agent_events import ToolCallMessage
+from voice_agent_evals.adapters.fake_agent import ScriptedAgentCore
+from voice_agent_evals.adapters.scenario_yaml import load_scenario
+from voice_agent_evals.domain.audio import FRAME_MS, SAMPLE_RATE, AudioClip
+from voice_agent_evals.domain.scenario import AgentScript
+
+
+class ScriptedAgentProcessor(FrameProcessor):
+    """Feeds caller audio to the scripted agent and plays its replies every 20 ms."""
+
+    def __init__(self, script: AgentScript) -> None:
+        super().__init__()  # pyright: ignore[reportUnknownMemberType]  # Pipecat's **kwargs is untyped
+        self._core = ScriptedAgentCore(script)
+        self._origin = time.perf_counter()
+        self._player: asyncio.Task[None] | None = None
+        self._started = False
+
+    def _now_ms(self) -> float:
+        return 1000.0 * (time.perf_counter() - self._origin)
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if isinstance(frame, InputAudioRawFrame):
+            clip = AudioClip(frame.audio, frame.sample_rate).resample(SAMPLE_RATE)
+            if not self._started:  # the call starts when the caller's first frame arrives
+                self._started = True
+                self._core.start(self._now_ms() - clip.duration_ms)
+            self._core.on_caller_frame(self._now_ms() - clip.duration_ms, clip)
+            return
+        if isinstance(frame, StartFrame):
+            self._player = asyncio.create_task(self._play())
+        elif isinstance(frame, EndFrame | CancelFrame) and self._player:
+            self._player.cancel()
+        await self.push_frame(frame, direction)
+
+    async def _play(self) -> None:
+        t = self._now_ms()
+        while True:
+            clip = self._core.render(t)
+            for call in self._core.take_tool_calls(t):
+                message = ToolCallMessage(name=call.name, arguments=call.arguments)
+                await self.push_frame(
+                    OutputTransportMessageUrgentFrame(message=message.model_dump())
+                )
+            if clip.is_speech():
+                await self.push_frame(OutputAudioRawFrame(clip.pcm, clip.sample_rate, 1))
+            t += FRAME_MS
+            await asyncio.sleep(max(0.0, (t - self._now_ms()) / 1000.0))
+
+
+def build_worker(script: AgentScript, host: str = "localhost", port: int = 8765) -> PipelineWorker:
+    transport = SingleClientWebsocketServerTransport(
+        params=SingleClientWebsocketServerParams(
+            serializer=ProtobufFrameSerializer(),
+            audio_in_enabled=True,
+            audio_in_sample_rate=SAMPLE_RATE,
+            audio_out_enabled=True,
+            audio_out_sample_rate=SAMPLE_RATE,
+            audio_out_10ms_chunks=2,
+            allowed_origins=[],
+        ),
+        host=host,
+        port=port,
+    )
+    pipeline = Pipeline([transport.input(), ScriptedAgentProcessor(script), transport.output()])
+    return PipelineWorker(pipeline, idle_timeout_secs=None, enable_rtvi=False)
+
+
+async def main(scenario_path: str, port: int = 8765) -> None:
+    script = load_scenario(Path(scenario_path)).fake_agent
+    if script is None:
+        raise SystemExit(f"{scenario_path} has no fake_agent section")
+    runner = WorkerRunner(handle_sigint=True)
+    await runner.add_workers(build_worker(script, "0.0.0.0", port))
+    await runner.run()
+
+
+if __name__ == "__main__":
+    asyncio.run(main(sys.argv[1]))
