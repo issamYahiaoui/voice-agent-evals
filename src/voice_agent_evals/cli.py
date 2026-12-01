@@ -1,0 +1,78 @@
+"""`caller run <path>`: run scenarios, print a terminal report, optionally write HTML."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+import time
+from dataclasses import replace
+from pathlib import Path
+
+from voice_agent_evals.adapters.report_html import write_report
+from voice_agent_evals.adapters.scenario_yaml import (
+    ScenarioFileError,
+    find_scenarios,
+    load_scenario,
+)
+from voice_agent_evals.adapters.terminal_report import render
+from voice_agent_evals.adapters.trajectory import to_trajectory
+from voice_agent_evals.application.ports import TransportError
+from voice_agent_evals.application.run_scenario import ScenarioResult
+from voice_agent_evals.config import Settings
+from voice_agent_evals.wiring import ConfigError, build_runner
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="caller", description="Regression tests for voice agents."
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    run = sub.add_parser("run", help="run scenario files (*.call.yaml)")
+    run.add_argument("paths", nargs="+", type=Path, help="scenario files or directories")
+    run.add_argument(
+        "--transport", choices=["loopback", "livekit", "pipecat"], help="overrides CALLER_TRANSPORT"
+    )
+    run.add_argument("--report", type=Path, help="write a self-contained HTML report here")
+    run.add_argument(
+        "--trajectories", type=Path, help="write one C1 trajectory JSON per scenario here"
+    )
+    run.add_argument("--commit", default="", help="commit id to print in the HTML report")
+    return parser
+
+
+async def _run(args: argparse.Namespace, settings: Settings) -> list[ScenarioResult]:
+    runner = build_runner(settings, args.transport)
+    results: list[ScenarioResult] = []
+    for root in args.paths:
+        for path in find_scenarios(root):
+            started = time.perf_counter()
+            result = await runner(load_scenario(path))
+            results.append(replace(result, wall_time_ms=1000 * (time.perf_counter() - started)))
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        results = asyncio.run(_run(args, Settings()))
+    except (ScenarioFileError, TransportError, ConfigError) as error:
+        print(f"caller: {error}", file=sys.stderr)
+        return 2
+    if not results:
+        print("caller: no *.call.yaml scenarios found", file=sys.stderr)
+        return 2
+    print(render(results, color=sys.stdout.isatty()))
+    if args.report:
+        write_report(args.report, results, commit=args.commit)
+        print(f"report: {args.report}")
+    if args.trajectories:
+        args.trajectories.mkdir(parents=True, exist_ok=True)
+        for result in results:
+            path = args.trajectories / f"{result.scenario.name}.trajectory.json"
+            path.write_text(to_trajectory(result).model_dump_json(indent=2), encoding="utf-8")
+    return 0 if all(r.passed for r in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

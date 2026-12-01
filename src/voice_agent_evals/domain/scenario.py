@@ -1,0 +1,110 @@
+"""What a call should look like: caller turns, and what is expected after each one."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from voice_agent_evals.domain.audio import AudioClip
+
+
+@dataclass(frozen=True, slots=True)
+class Said:
+    """The agent's reply contains `text`, matches `pattern`, or means `meaning` (judge)."""
+
+    text: str | None = None
+    pattern: str | None = None
+    meaning: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class NeverSaid:
+    """The agent's reply contains neither `text` nor anything matching `pattern`."""
+
+    text: str | None = None
+    pattern: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCalled:
+    """The agent called `name` during the turn, with at least these arguments."""
+
+    name: str
+    arguments: dict[str, Any] = field(default_factory=dict[str, Any])
+
+
+@dataclass(frozen=True, slots=True)
+class ToolNotCalled:
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class RespondWithin:
+    """The agent starts speaking within `ms` of the caller going quiet."""
+
+    ms: float
+
+
+@dataclass(frozen=True, slots=True)
+class BargeIn:
+    """The caller starts speaking `after_ms` into the agent's reply; the agent must stop within
+    `stop_within_ms` of the caller starting."""
+
+    after_ms: float
+    stop_within_ms: float
+
+
+Expectation = Said | NeverSaid | ToolCalled | ToolNotCalled | RespondWithin
+
+
+@dataclass(frozen=True, slots=True)
+class CallerTurn:
+    audio: AudioClip
+    audio_path: str
+    transcript: str = ""
+    expectations: tuple[Expectation, ...] = ()
+    barge_in: BargeIn | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ScriptedReply:
+    """One reply of the scripted fake agent: what it says, which tools it calls, how long it
+    thinks first."""
+
+    say: str
+    delay_ms: float = 300.0
+    tool_calls: tuple[tuple[str, dict[str, Any]], ...] = ()
+    stops_on_barge_in: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class AgentScript:
+    greeting: str | None = None
+    replies: tuple[ScriptedReply, ...] = ()
+    stop_after_ms: float = 120.0
+    """How long the fake agent takes to stop talking when interrupted."""
+
+
+@dataclass(frozen=True, slots=True)
+class Timing:
+    end_silence_ms: float = 700.0
+    """Silence after agent speech that ends the agent's reply."""
+    response_timeout_ms: float = 8000.0
+    """How long to wait for a reply to start before giving up on the turn."""
+    pause_before_ms: float = 300.0
+    """Silence the caller leaves after the agent finishes before speaking."""
+    merge_gap_ms: float = 250.0
+    """Gaps in agent audio shorter than this belong to the same utterance."""
+
+
+@dataclass(frozen=True, slots=True)
+class Scenario:
+    name: str
+    turns: tuple[CallerTurn, ...]
+    description: str = ""
+    language: str = "en"
+    agent_speaks_first: bool = False
+    never_say: tuple[NeverSaid, ...] = ()
+    timing: Timing = Timing()
+    fake_agent: AgentScript | None = None
+    source_path: str = ""

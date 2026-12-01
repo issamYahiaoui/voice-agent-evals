@@ -1,0 +1,50 @@
+"""A readable terminal report: one block per scenario, one line per turn, failures in full."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from voice_agent_evals.application.run_scenario import ScenarioResult
+
+GREEN, RED, DIM, BOLD, RESET = "\033[32m", "\033[31m", "\033[2m", "\033[1m", "\033[0m"
+
+
+def _paint(text: str, code: str, color: bool) -> str:
+    return f"{code}{text}{RESET}" if color else text
+
+
+def _turn_line(result: ScenarioResult, index: int, color: bool) -> str:
+    outcome = result.outcomes[index]
+    label = "greeting" if outcome.index < 0 else f"turn {outcome.index + 1}"
+    latency = f"{outcome.latency_ms:6.0f} ms" if outcome.latency_ms is not None else "       — "
+    tools = ", ".join(c.name for c in outcome.tool_calls)
+    stop = (
+        f"  stopped in {outcome.barge_in_reaction_ms:.0f} ms"
+        if outcome.barge_in_reaction_ms is not None
+        else ""
+    )
+    said = outcome.transcript or "—"
+    extra = _paint(f"  [{tools}]", DIM, color) if tools else ""
+    return f"    {label:<9} {latency}  {said[:70]}{extra}{stop}"
+
+
+def render(results: Sequence[ScenarioResult], color: bool = False) -> str:
+    lines: list[str] = []
+    for result in results:
+        mark = _paint("PASS", GREEN, color) if result.passed else _paint("FAIL", RED, color)
+        seconds = result.log.duration_ms / 1000
+        lines.append(
+            f"{mark}  {_paint(result.scenario.name, BOLD, color)}  "
+            f"{_paint(f'{result.log.transport}, {seconds:.1f} s call', DIM, color)}"
+        )
+        for index in range(len(result.outcomes)):
+            if result.outcomes[index].caller is not None or result.outcomes[index].transcript:
+                lines.append(_turn_line(result, index, color))
+        for failure in result.failures:
+            turn = "greeting" if failure.turn < 0 else f"turn {failure.turn + 1}"
+            lines.append(_paint(f"    ✗ {turn} {failure.kind}: {failure.message}", RED, color))
+        lines.append("")
+    passed = sum(r.passed for r in results)
+    total_assertions = sum(len(r.assertions) for r in results)
+    lines.append(f"{passed}/{len(results)} scenarios passed, {total_assertions} assertions checked")
+    return "\n".join(lines)

@@ -1,0 +1,69 @@
+import json
+from dataclasses import replace
+
+from tests.helpers import run_loopback, scenario, with_script
+from voice_agent_evals.adapters.report_html import render_report
+from voice_agent_evals.adapters.terminal_report import render
+from voice_agent_evals.adapters.trajectory import Trajectory, to_trajectory
+from voice_agent_evals.domain.scenario import AgentScript, ScriptedReply
+
+
+async def test_html_report_embeds_audio_and_highlights_failures() -> None:
+    passing = await run_loopback(scenario("order_status"))
+    base = scenario("barge_in")
+    assert base.fake_agent is not None
+    script = replace(
+        base.fake_agent,
+        replies=(
+            replace(base.fake_agent.replies[0], stops_on_barge_in=False),
+            *base.fake_agent.replies[1:],
+        ),
+    )
+    failing = await run_loopback(with_script(base, script))
+    html = render_report([passing, failing], commit="abc123")
+    assert html.count("data:audio/wav;base64,") == 2
+    assert "1 of 2" in html
+    assert 'class="badge fail"' in html
+    assert '<li class="failed">' in html
+    assert "abc123" in html
+    assert "<script" in html
+    assert "http" not in html.split("<script")[1].split("</script>")[0]
+
+
+async def test_html_report_escapes_transcripts() -> None:
+    base = scenario("order_status")
+    assert base.fake_agent is not None
+    script = replace(base.fake_agent, replies=(ScriptedReply("<b>hi</b>"),))
+    html = render_report([await run_loopback(with_script(base, script))])
+    assert "<b>hi</b>" not in html
+
+
+async def test_terminal_report_lists_turns_and_failures() -> None:
+    result = await run_loopback(
+        with_script(scenario("order_status"), AgentScript(greeting="hello"))
+    )
+    text = render([result])
+    assert text.startswith("FAIL  order-status")
+    assert "✗ turn 1" in text
+    assert "0/1 scenarios passed" in text
+
+
+async def test_trajectory_is_valid_c1() -> None:
+    result = await run_loopback(scenario("order_status"))
+    trajectory = to_trajectory(result)
+    data = json.loads(trajectory.model_dump_json())
+    assert data["schema_version"] == "1"
+    assert Trajectory.model_validate(data) == trajectory
+    tools = [s for s in data["steps"] if s["type"] == "tool_call"]
+    assert tools == [
+        {
+            "index": 1,
+            "type": "tool_call",
+            "name": "lookup_order",
+            "arguments": {"order_id": "42"},
+            "result": None,
+            "error": None,
+            "duration_ms": 0.0,
+        }
+    ]
+    assert data["final_answer"] == "you are welcome. goodbye!"
