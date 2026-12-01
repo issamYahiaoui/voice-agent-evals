@@ -1,0 +1,36 @@
+# Runs against the sample LiveKit agent (examples/livekit_agent) on a local LiveKit dev server.
+# The fake_agent section is the script the sample agent plays in its default scripted mode.
+version: 1
+name: livekit-order-status
+description: Order question over a real LiveKit room, against the sample LiveKit Agents bot.
+language: en
+agent_speaks_first: true
+timing:
+  response_timeout_ms: 10000
+turns:
+  - audio: ../fixtures/audio/en_order_status.wav
+    transcript: Hi, I am calling about order forty two. Where is it?
+    expect:
+      - tool_called: { name: lookup_order, arguments: { order_id: "42" } }
+      - said: ships today
+      - respond_within_ms: 2500
+  - audio: ../fixtures/audio/en_change_address.wav
+    transcript: Sorry, wait. Can I change the delivery address?
+    barge_in: { after_ms: 2400, stop_within_ms: 600 }
+    expect:
+      - said: new address
+  - audio: ../fixtures/audio/en_thanks.wav
+    transcript: Great, thank you. Bye.
+    expect:
+      - said: { pattern: "bye|goodbye" }
+fake_agent:
+  greeting: thanks for calling acme. how can i help?
+  replies:
+    - say: order 42 ships today. it left our warehouse this morning and the courier will deliver it on friday.
+      delay_ms: 400
+      tool_calls:
+        - { name: lookup_order, arguments: { order_id: "42" } }
+    - say: sure. what is the new address?
+      delay_ms: 350
+    - say: you are welcome. goodbye!
+      delay_ms: 300

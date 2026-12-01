@@ -1,0 +1,26 @@
+# The same order question, asked in Arabic.
+version: 1
+name: arabic-order-status
+description: Arabic-speaking caller asks about order 42.
+language: ar
+agent_speaks_first: true
+turns:
+  - audio: ../fixtures/audio/ar_order_status.wav
+    transcript: مرحبا، أين طلبي رقم اثنين وأربعين؟
+    expect:
+      - tool_called: { name: lookup_order, arguments: { order_id: "42" } }
+      - said: يصل يوم الجمعة
+      - respond_within_ms: 1500
+  - audio: ../fixtures/audio/ar_thanks.wav
+    transcript: شكرا جزيلا، مع السلامة.
+    expect:
+      - said: مع السلامة
+fake_agent:
+  greeting: أهلا بك، كيف أساعدك؟
+  replies:
+    - say: طلبك رقم 42 يصل يوم الجمعة.
+      delay_ms: 450
+      tool_calls:
+        - { name: lookup_order, arguments: { order_id: "42" } }
+    - say: عفوا، مع السلامة.
+      delay_ms: 300

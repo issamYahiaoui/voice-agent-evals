@@ -1,0 +1,110 @@
+name: Release and deploy
+
+# Runs only after CI passed on main. semantic-release derives the version from the commits,
+# regenerates the demo and walkthrough, writes CHANGELOG.md, tags and publishes a GitHub
+# Release. The deploy job then publishes the static site to Cloudflare and smoke-tests it.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  UV_PYTHON: "3.12"
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, ref: main }
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-go@v7
+        with: { go-version: stable, cache: false }
+      - name: Tools for the demo and walkthrough
+        run: |
+          sudo apt-get update && sudo apt-get install -y ttyd ffmpeg
+          go install github.com/charmbracelet/vhs@v0.10.0
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          uv sync --locked --all-extras --all-groups
+      - name: Start below 1.0.0
+        # semantic-release starts at 1.0.0 when no tag exists; seed v0.0.0 on the first commit.
+        run: |
+          if [ -z "$(git tag -l 'v*')" ]; then
+            git tag v0.0.0 "$(git rev-list --max-parents=0 HEAD | tail -1)"
+            git push origin v0.0.0
+          fi
+      - name: semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_AUTHOR_NAME: caller-release-bot
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: caller-release-bot
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: pnpm exec semantic-release
+      - id: version
+        run: echo "version=$(git describe --tags --abbrev=0)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Skip without Cloudflare secrets
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::notice title=Deploy skipped::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set; the site was not deployed."
+      - if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: actions/checkout@v7
+        with: { ref: main }
+      - if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: pnpm/action-setup@v6
+      - if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - name: Build the site
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --all-extras
+          make site
+      - name: Deploy to Cloudflare
+        id: deploy
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          pnpm exec wrangler deploy | tee deploy.log
+          url="${{ vars.SITE_URL }}"
+          [ -n "$url" ] || url="$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: ./scripts/smoke_test.sh "${{ steps.deploy.outputs.url }}"
+      - name: Report a failed smoke test on the release
+        if: failure() && needs.release.outputs.version != ''
+        run: |
+          tag="${{ needs.release.outputs.version }}"
+          notes="$(gh release view "$tag" --json body -q .body)"
+          printf '%s\n\n> [!WARNING]\n> Deploy or smoke test failed: %s\n' "$notes" \
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > notes.md
+          gh release edit "$tag" --notes-file notes.md

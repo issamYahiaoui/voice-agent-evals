@@ -1,0 +1,13 @@
+{
+  "coverage_percent": 90.4,
+  "runtime_dependencies": 5,
+  "source_lines": {
+    "Jinja": 134,
+    "Python": 1999
+  },
+  "suite_seconds": 62.2,
+  "test_lines": {
+    "Python": 660
+  },
+  "tests": 69
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caller · voice-agent-evals</title>
+<meta name="description" content="Regression tests for voice agents with pre-recorded callers, so the same call is placed the same way every time.">
+<link rel="icon" href="logo-light.svg" type="image/svg+xml">
+<meta property="og:image" content="social.png">
+<style>
+  :root { --bg:#fff; --fg:#1b1f24; --muted:#5b636e; --line:#d8dde3; --card:#f6f8fa; --accent:#0E9F8E; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --card:#161b22; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { border-top: 6px solid var(--accent); padding-top: 24px; }
+  h1 { font-size: 40px; margin: 0; } h2 { font-size: 22px; margin: 40px 0 8px; }
+  .pitch { color: var(--muted); font-size: 19px; margin: 4px 0 24px; }
+  img, video { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+  a { color: var(--accent); } .meta { color: var(--muted); font-size: 14px; }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>📞 Caller</h1>
+    <p class="pitch">Regression tests for voice agents with pre-recorded callers, so the same call is placed the same way every time.</p>
+  </header>
+  <img src="demo.gif" alt="Terminal: caller run executes four scenarios on the loopback fake agent and prints per-turn latency, transcripts and tool calls; then pytest runs the same files." width="900">
+  <p class="meta">Version {{VERSION}} · commit <code>{{COMMIT}}</code> · built {{DATE}}</p>
+
+  <h2>Walkthrough</h2>
+  <video src="walkthrough.mp4" controls preload="metadata" poster="demo-still.png" width="900"></video>
+
+  <h2>Latest report</h2>
+  <p>The bundled scenarios, run on the loopback fake agent at this commit: <a href="report.html">open the HTML report</a> (timeline, call audio, transcripts, latency, assertions).</p>
+
+  <h2>Quickstart</h2>
+<pre>git clone https://github.com/issamYahiaoui/voice-agent-evals && cd voice-agent-evals
+uv sync --all-extras
+uv run caller run scenarios --report out/report.html</pre>
+
+  <h2>What it checks</h2>
+  <ul>
+    <li>said and never said, by text, pattern or meaning (judge)</li>
+    <li>tool called, with a subset of arguments</li>
+    <li>per-turn response latency</li>
+    <li>barge-in: the agent stops within a limit when the caller cuts in</li>
+  </ul>
+  <p>Transports: in-process loopback fake (CI, no keys), LiveKit (joins a room as a participant), Pipecat (websocket transport with the protobuf serializer).</p>
+  <p><a href="https://github.com/issamYahiaoui/voice-agent-evals">Source and README on GitHub</a></p>
+</main>
+</body>
+</html>

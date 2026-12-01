@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b636e; --line: #d8dde3; --card: #f6f8fa;
+    --caller: #2f6fdb; --agent: #d9822b; --pass: #1a7f37; --fail: #cf222e; --fail-bg: #ffebe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d; --card: #161b22;
+      --caller: #6ea8fe; --agent: #f0a35e; --pass: #3fb950; --fail: #ff7b72; --fail-bg: #3d1d20;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .summary { margin: 16px 0 24px; font-size: 16px; }
+  section { border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 24px; background: var(--card); }
+  header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .badge { font-weight: 600; font-size: 12px; padding: 2px 8px; border-radius: 999px; color: #fff; }
+  .badge.pass { background: var(--pass); } .badge.fail { background: var(--fail); }
+  audio { width: 100%; margin: 12px 0 4px; }
+  .timeline { width: 100%; overflow-x: auto; }
+  svg { display: block; cursor: pointer; }
+  .lane { fill: var(--muted); font-size: 11px; }
+  .caller { fill: var(--caller); } .agent { fill: var(--agent); }
+  .tool { fill: var(--fg); } .lat { fill: var(--muted); font-size: 10px; } .lat.failed { fill: var(--fail); font-weight: 600; }
+  .playhead { stroke: var(--fg); stroke-width: 1; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr.failed td { background: var(--fail-bg); }
+  button.seek { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--bg);
+                color: var(--fg); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+  ul.asserts { list-style: none; padding: 0; margin: 12px 0 0; font-size: 14px; }
+  ul.asserts li { padding: 4px 8px; border-left: 3px solid var(--pass); margin: 2px 0; }
+  ul.asserts li.failed { border-color: var(--fail); background: var(--fail-bg); }
+  code { font-size: 12px; }
+  td.nowrap, button.seek { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📞 {{ title }}</h1>
+  <div class="meta">Generated {{ generated }}{% if commit %} at commit <code>{{ commit }}</code>{% endif %}</div>
+  <p class="summary"><strong>{{ passed }} of {{ total }}</strong> scenarios passed.</p>
+
+  {% for s in scenarios %}
+  {% set r = s.result %}
+  <section id="{{ r.scenario.name }}">
+    <header>
+      <h2>{{ r.scenario.name }}</h2>
+      <span class="badge {{ 'pass' if r.passed else 'fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span>
+      <span class="meta">{{ r.log.transport }} · {{ '%.1f' % s.duration_s }} s call · {{ r.scenario.language }}</span>
+    </header>
+    {% if r.scenario.description %}<div class="meta">{{ r.scenario.description }}</div>{% endif %}
+    <audio controls preload="metadata" src="{{ s.audio }}" data-duration="{{ s.duration_s }}"></audio>
+    <div class="meta">Left channel: caller. Right channel: agent. Click the timeline or a turn to jump there.</div>
+    <div class="timeline">
+      <svg width="{{ s.width + 60 }}" height="96" viewBox="0 0 {{ s.width + 60 }} 96" data-width="{{ s.width }}" role="img"
+           aria-label="Who spoke when">
+        <text class="lane" x="0" y="24">caller</text>
+        <text class="lane" x="0" y="56">agent</text>
+        <g transform="translate(56,0)">
+          {% for b in s.bars %}
+          <rect class="{{ b.who }}" x="{{ '%.1f' % b.x }}" y="{{ 14 if b.who == 'caller' else 46 }}" width="{{ '%.1f' % b.width }}" height="14" rx="2"></rect>
+          {% endfor %}
+          {% for m in s.markers %}
+          {% if m.label.endswith(' ms') %}
+          <text class="lat{{ ' failed' if m.failed }}" x="{{ '%.1f' % m.x }}" y="76">{{ m.label }}</text>
+          {% else %}
+          <path class="tool" d="M{{ '%.1f' % m.x }},86 l-4,8 h8 z"><title>tool call: {{ m.label }}</title></path>
+          {% endif %}
+          {% endfor %}
+          <line class="playhead" x1="0" x2="0" y1="8" y2="68"></line>
+        </g>
+      </svg>
+    </div>
+    <table>
+      <thead><tr><th>Turn</th><th>Caller</th><th>Agent</th><th>Latency</th><th>Tools</th><th></th></tr></thead>
+      <tbody>
+      {% for o in r.outcomes %}
+      {% if o.caller is not none or o.transcript %}
+      <tr class="{{ 'failed' if o.index in s.failed_turns }}">
+        <td>{{ 'greeting' if o.index < 0 else o.index + 1 }}</td>
+        <td dir="auto">{{ r.scenario.turns[o.index].transcript if o.index >= 0 else '' }}{% if o.caller is not none and o.caller.barge_in %} <em>(cuts in)</em>{% endif %}</td>
+        <td dir="auto">{{ o.transcript or '—' }}</td>
+        <td class="nowrap">{{ '%.0f ms' % o.latency_ms if o.latency_ms is not none else '—' }}{% if o.barge_in_reaction_ms is not none %}<br><span class="meta">stopped in {{ '%.0f' % o.barge_in_reaction_ms }} ms</span>{% endif %}</td>
+        <td>{% for c in o.tool_calls %}<code>{{ c.name }}({{ c.arguments | tojson }})</code><br>{% endfor %}</td>
+        <td class="nowrap"><button class="seek" data-t="{{ '%.3f' % ((o.caller.start_ms if o.caller is not none else o.window_start_ms) / 1000) }}">▶ play</button></td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    <ul class="asserts">
+      {% for a in r.assertions %}
+      <li class="{{ 'failed' if not a.passed }}">{{ '✓' if a.passed else '✗' }} turn {{ 'greeting' if a.turn < 0 else a.turn + 1 }} · <strong>{{ a.kind }}</strong> · <span dir="auto">{{ a.message }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</main>
+<script>
+  for (const section of document.querySelectorAll("section")) {
+    const audio = section.querySelector("audio");
+    const svg = section.querySelector("svg");
+    const head = section.querySelector(".playhead");
+    const width = Number(svg.dataset.width);
+    const duration = Number(audio.dataset.duration);
+    const seek = (t) => { audio.currentTime = t; audio.play(); };
+    svg.addEventListener("click", (e) => {
+      const box = svg.getBoundingClientRect();
+      const x = (e.clientX - box.left) * (svg.viewBox.baseVal.width / box.width) - 56;
+      if (x >= 0) seek((x / width) * duration);
+    });
+    audio.addEventListener("timeupdate", () => {
+      const x = (audio.currentTime / duration) * width;
+      head.setAttribute("x1", x); head.setAttribute("x2", x);
+    });
+    for (const button of section.querySelectorAll("button.seek")) {
+      button.addEventListener("click", () => seek(Number(button.dataset.t)));
+    }
+  }
+</script>
+</body>
+</html>

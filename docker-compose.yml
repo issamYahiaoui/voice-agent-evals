@@ -1,0 +1,35 @@
+# `docker compose up` places the LiveKit scenario against the sample agent on a local LiveKit
+# dev server, then writes out/report.html. LiveKit needs host networking for WebRTC media
+# (Linux, or Docker Desktop 4.34+ with host networking turned on).
+services:
+  livekit:
+    image: livekit/livekit-server:v1.11.0
+    command: ["--dev", "--bind", "0.0.0.0", "--node-ip", "127.0.0.1"]
+    network_mode: host
+
+  agent:
+    build: { context: ., dockerfile: examples/livekit_agent/Dockerfile }
+    network_mode: host
+    environment:
+      LIVEKIT_URL: ws://localhost:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: secret
+      CALLER_AGENT_MODE: ${CALLER_AGENT_MODE:-scripted}
+    depends_on: [livekit]
+
+  pipecat-bot:
+    build: { context: ., dockerfile: examples/pipecat_bot/Dockerfile }
+    ports: ["8765:8765"]
+
+  caller:
+    build: .
+    network_mode: host
+    environment:
+      LIVEKIT_URL: ws://localhost:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: secret
+      CALLER_LIVEKIT_AGENT_TIMEOUT_S: "60"
+    command: ["run", "scenarios/livekit_order_status.call.yaml", "--transport", "livekit",
+              "--report", "out/report.html"]
+    volumes: ["./out:/app/out"]
+    depends_on: [livekit, agent]

@@ -1,0 +1,18 @@
+# Benchmark scenario: one caller turn, one scripted reply with a known delay. The fake agent
+# starts its reply exactly ENDPOINT_SILENCE_MS + delay_ms after the caller's speech ends, so
+# anything else the caller measures is measurement error.
+version: 1
+name: known-delay
+language: en
+timing:
+  end_silence_ms: 300
+  pause_before_ms: 100
+turns:
+  - audio: ../fixtures/audio/en_thanks.wav
+    transcript: Great, thank you. Bye.
+    expect:
+      - said: bye
+fake_agent:
+  replies:
+    - say: bye.
+      delay_ms: 400

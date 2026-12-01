@@ -1,0 +1,147 @@
+"""Sample LiveKit Agents bot: the system under test for the LiveKit transport.
+
+Two modes, chosen with CALLER_AGENT_MODE:
+
+- `scripted` (default, no keys): the scripted fake agent from a scenario's `fake_agent`
+  section, speaking tone speech over a real LiveKit room. This is what CI tests against.
+- `pipeline`: a real STT, LLM and TTS AgentSession through LiveKit Inference, with a
+  `lookup_order` tool. Needs LiveKit Cloud credentials; use it with `CALLER_STT=openai`.
+
+Both report tool calls to the caller as text streams on `caller.tool_calls`.
+
+    uv run --group agent python examples/livekit_agent/agent.py dev
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+from pathlib import Path
+
+from livekit import agents, rtc
+from livekit.agents import (
+    Agent,
+    AgentServer,
+    AgentSession,
+    JobContext,
+    RunContext,
+    function_tool,
+    inference,
+)
+
+from voice_agent_evals.adapters.agent_events import TOOL_CALL_TOPIC, ToolCallMessage
+from voice_agent_evals.adapters.fake_agent import ScriptedAgentCore
+from voice_agent_evals.adapters.scenario_yaml import load_scenario
+from voice_agent_evals.domain.audio import FRAME_MS, SAMPLE_RATE, AudioClip
+
+SCRIPT = Path(os.environ.get("CALLER_AGENT_SCRIPT", "scenarios/livekit_order_status.call.yaml"))
+ORDERS = {"42": "ships today and arrives friday"}
+
+server = AgentServer()
+
+
+async def report_tool_call(room: rtc.Room, message: ToolCallMessage) -> None:
+    await room.local_participant.send_text(message.model_dump_json(), topic=TOOL_CALL_TOPIC)
+
+
+async def run_scripted(ctx: JobContext) -> None:
+    script = load_scenario(SCRIPT).fake_agent
+    if script is None:
+        raise RuntimeError(f"{SCRIPT} has no fake_agent section")
+    caller = await ctx.wait_for_participant()
+    origin = time.perf_counter()
+
+    def now_ms() -> float:
+        return 1000.0 * (time.perf_counter() - origin)
+
+    core = ScriptedAgentCore(script)
+    source = rtc.AudioSource(SAMPLE_RATE, 1, queue_size_ms=100)
+    track = rtc.LocalAudioTrack.create_audio_track("agent-voice", source)
+    options = rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
+    await ctx.room.local_participant.publish_track(track, options)
+    core.start(now_ms())
+
+    async def listen() -> None:
+        stream = rtc.AudioStream.from_participant(
+            participant=caller,
+            track_source=rtc.TrackSource.SOURCE_MICROPHONE,
+            sample_rate=SAMPLE_RATE,
+            num_channels=1,
+            frame_size_ms=FRAME_MS,
+        )
+        async for event in stream:
+            clip = AudioClip(bytes(event.frame.data), event.frame.sample_rate)
+            core.on_caller_frame(now_ms() - clip.duration_ms, clip)
+
+    async def speak() -> None:
+        t = now_ms()
+        while True:
+            clip = core.render(t)
+            await source.capture_frame(rtc.AudioFrame(clip.pcm, SAMPLE_RATE, 1, clip.sample_count))
+            for call in core.take_tool_calls(t):
+                await report_tool_call(
+                    ctx.room, ToolCallMessage(name=call.name, arguments=call.arguments)
+                )
+            t += FRAME_MS
+            await asyncio.sleep(max(0.0, (t - now_ms()) / 1000.0))
+
+    await asyncio.gather(listen(), speak())
+
+
+class OrderAgent(Agent):
+    def __init__(self) -> None:
+        super().__init__(  # pyright: ignore[reportUnknownMemberType]  # untyped **kwargs upstream
+            instructions=(
+                "You are a phone agent for Acme. Keep answers to one or two short sentences. "
+                "When the caller asks about an order, call lookup_order first."
+            )
+        )
+
+    @function_tool()
+    async def lookup_order(self, context: RunContext[None], order_id: str) -> str:
+        """Look up the delivery status of an order.
+
+        Args:
+            order_id: The order number the caller gave, digits only.
+        """
+        return ORDERS.get(order_id, "not found")
+
+
+async def run_pipeline(ctx: JobContext) -> None:
+    session = AgentSession[None](
+        stt=inference.STT(
+            model=os.environ.get("CALLER_AGENT_STT", "assemblyai/assemblyai-stt-3-7-realtime-agent")
+        ),
+        llm=inference.LLM(model=os.environ.get("CALLER_AGENT_LLM", "google/gemma-4-31b-it")),
+        tts=inference.TTS(model=os.environ.get("CALLER_AGENT_TTS", "fishaudio/s2.1-pro")),
+    )
+    tasks: set[asyncio.Task[None]] = set()
+
+    def _on_tools(event: agents.FunctionToolsExecutedEvent) -> None:
+        for call in event.function_calls:
+            arguments = json.loads(
+                call.arguments or "{}"
+            )  # FunctionCall.arguments is a JSON string
+            message = ToolCallMessage.model_validate({"name": call.name, "arguments": arguments})
+            task = asyncio.create_task(report_tool_call(ctx.room, message))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+
+    # EventEmitter.on takes an untyped callback
+    session.on("function_tools_executed", _on_tools)  # pyright: ignore[reportUnknownMemberType]
+    await session.start(room=ctx.room, agent=OrderAgent())  # pyright: ignore[reportUnknownMemberType]
+    await session.generate_reply(instructions="Greet the caller and offer help.")
+
+
+@server.rtc_session()
+async def entrypoint(ctx: JobContext) -> None:
+    if os.environ.get("CALLER_AGENT_MODE", "scripted") == "pipeline":
+        await run_pipeline(ctx)
+    else:
+        await run_scripted(ctx)
+
+
+if __name__ == "__main__":
+    agents.cli.run_app(server)

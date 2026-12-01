@@ -1,0 +1,40 @@
+"""Settings from the environment (and `.env`), validated with pydantic-settings."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+TransportName = Literal["loopback", "livekit", "pipecat"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="CALLER_", env_file=".env", extra="ignore")
+
+    transport: TransportName = "loopback"
+    stt: Literal["tone", "openai"] = "tone"
+    judge: Literal["keyword", "openai"] = "keyword"
+
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_api_key: SecretStr | None = None
+    stt_model: str = "gpt-4o-transcribe"
+    judge_model: str = "gpt-4.1-mini"
+
+    livekit_url: str = Field(
+        default="ws://localhost:7880",
+        validation_alias=AliasChoices("LIVEKIT_URL", "CALLER_LIVEKIT_URL"),
+    )
+    livekit_api_key: str = Field(
+        default="devkey", validation_alias=AliasChoices("LIVEKIT_API_KEY", "CALLER_LIVEKIT_API_KEY")
+    )
+    livekit_api_secret: SecretStr = Field(
+        default=SecretStr("secret"),
+        validation_alias=AliasChoices("LIVEKIT_API_SECRET", "CALLER_LIVEKIT_API_SECRET"),
+    )
+    livekit_agent_timeout_s: float = 20.0
+
+    pipecat_url: str = "ws://localhost:8765"
+
+    report_path: str | None = None

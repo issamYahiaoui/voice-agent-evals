@@ -1,0 +1,31 @@
+# A caller asks where an order is. The agent must look it up and give the status quickly.
+version: 1
+name: order-status
+description: Caller asks about order 42; the agent looks it up and answers.
+language: en
+agent_speaks_first: true
+never_say:
+  - as an ai
+turns:
+  - audio: ../fixtures/audio/en_order_status.wav
+    transcript: Hi, I am calling about order forty two. Where is it?
+    expect:
+      - tool_called: { name: lookup_order, arguments: { order_id: "42" } }
+      - said: ships today
+      - said: { meaning: order 42 ships today }
+      - respond_within_ms: 1500
+  - audio: ../fixtures/audio/en_thanks.wav
+    transcript: Great, thank you. Bye.
+    expect:
+      - said: { pattern: "bye|goodbye" }
+      - tool_not_called: lookup_order
+# The scripted fake agent: run in-process by the loopback transport, and by the sample bots in examples/.
+fake_agent:
+  greeting: thanks for calling acme. how can i help?
+  replies:
+    - say: order 42 ships today and arrives friday.
+      delay_ms: 400
+      tool_calls:
+        - { name: lookup_order, arguments: { order_id: "42" } }
+    - say: you are welcome. goodbye!
+      delay_ms: 300

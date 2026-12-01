@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.12"
+
+jobs:
+  commits:
+    name: Conventional commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
+
+  check:
+    name: Lint, typecheck, test, numbers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - run: uv sync --locked --all-extras --all-groups
+      - run: make lint
+      - run: make typecheck
+      - run: make test-cov
+      - name: HTML report of the bundled scenarios
+        run: make report
+      - uses: actions/upload-artifact@v7
+        with: { name: caller-report, path: out/report.html }
+      - uses: actions/setup-go@v7
+        with: { go-version: stable, cache: false }
+      - run: go install github.com/boyter/scc/v3@v3.6.0
+      - name: README "By the numbers" is up to date
+        run: make stats-check
+
+  livekit:
+    name: LiveKit scenario against the sample agent
+    runs-on: ubuntu-latest
+    env:
+      LIVEKIT_URL: ws://localhost:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - run: uv sync --locked --all-extras --all-groups
+      - name: Start the LiveKit dev server
+        run: docker run -d --name livekit --network host livekit/livekit-server:v1.11.0 --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+      - name: Start the sample agent
+        run: |
+          nohup uv run python examples/livekit_agent/agent.py start > agent.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "registered worker" agent.log && break; sleep 1; done
+          cat agent.log
+      - name: Run the scenario over LiveKit
+        run: |
+          uv run pytest tests/integration/test_livekit_transport.py -m livekit -rs
+          uv run caller run scenarios/livekit_order_status.call.yaml --transport livekit --report out/livekit.html
+      - if: always()
+        run: cat agent.log; docker logs livekit | tail -50
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: livekit-report, path: out/livekit.html, if-no-files-found: ignore }
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - run: docker build -t voice-agent-evals:ci .
+      - run: docker build -f examples/livekit_agent/Dockerfile -t voice-agent-evals-agent:ci .
+      - run: docker build -f examples/pipecat_bot/Dockerfile -t voice-agent-evals-pipecat:ci .
+      - name: The image runs the bundled scenarios
+        run: docker run --rm voice-agent-evals:ci
