@@ -1,0 +1,115 @@
+"""Self-contained HTML report: per scenario a timeline, the call audio, transcripts, latencies,
+and every assertion with failures highlighted. One file, no network, opens anywhere."""
+
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import io
+import wave
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from jinja2 import Environment, PackageLoader, select_autoescape
+
+from voice_agent_evals.adapters.call_audio import stereo_pcm
+from voice_agent_evals.application.run_scenario import ScenarioResult
+from voice_agent_evals.domain.audio import SAMPLE_RATE
+from voice_agent_evals.domain.call import Segment
+from voice_agent_evals.domain.timeline import speech_segments
+
+REPORT_RATE = SAMPLE_RATE // 2
+"""Audio in the report is 8 kHz stereo: enough to hear a call, half the size."""
+
+
+@dataclass(frozen=True, slots=True)
+class Bar:
+    x: float
+    width: float
+    who: str
+
+
+@dataclass(frozen=True, slots=True)
+class Marker:
+    x: float
+    label: str
+    failed: bool
+
+
+def _wav_data_uri(result: ScenarioResult) -> str:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(2)
+        wav.setframerate(REPORT_RATE)
+        wav.writeframes(stereo_pcm(result.log, REPORT_RATE))
+    return "data:audio/wav;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _bars(segments: Sequence[Segment], who: str, scale: float) -> list[Bar]:
+    return [
+        Bar(s.start_ms * scale, max(1.0, (s.end_ms - s.start_ms) * scale), who) for s in segments
+    ]
+
+
+def _timeline(result: ScenarioResult, width: float) -> tuple[list[Bar], list[Marker]]:
+    scale = width / max(1.0, result.log.duration_ms)
+    gap = result.scenario.timing.merge_gap_ms
+    bars = _bars(speech_segments(result.log.caller_frames, gap), "caller", scale)
+    bars += _bars(speech_segments(result.log.agent_frames, gap), "agent", scale)
+    failed_turns = {a.turn for a in result.failures}
+    markers = [Marker(c.t_ms * scale, c.name, False) for c in result.log.tool_calls]
+    for outcome in result.outcomes:
+        if outcome.caller is not None and outcome.response_onset_ms is not None:
+            markers.append(
+                Marker(
+                    outcome.response_onset_ms * scale,
+                    f"{outcome.latency_ms:.0f} ms",
+                    outcome.index in failed_turns,
+                )
+            )
+    return bars, markers
+
+
+def _environment() -> Environment:
+    return Environment(
+        loader=PackageLoader("voice_agent_evals.adapters", "templates"),
+        autoescape=select_autoescape(["html", "j2"]),
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+
+
+def render_report(
+    results: Sequence[ScenarioResult], title: str = "Caller report", commit: str = ""
+) -> str:
+    width = 960.0
+    scenarios: list[dict[str, object]] = []
+    for result in results:
+        bars, markers = _timeline(result, width)
+        scenarios.append(
+            {
+                "result": result,
+                "audio": _wav_data_uri(result),
+                "bars": bars,
+                "markers": markers,
+                "width": width,
+                "duration_s": result.log.duration_ms / 1000.0,
+                "failed_turns": {a.turn for a in result.failures},
+            }
+        )
+    template = _environment().get_template("report.html.j2")
+    return template.render(
+        title=title,
+        scenarios=scenarios,
+        passed=sum(r.passed for r in results),
+        total=len(results),
+        generated=dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        commit=commit,
+    )
+
+
+def write_report(path: Path, results: Sequence[ScenarioResult], commit: str = "") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_report(results, commit=commit), encoding="utf-8")
