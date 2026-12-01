@@ -116,10 +116,13 @@ class _Call:
         return self.scenario.turns[index] if index < len(self.scenario.turns) else None
 
     async def _tick(self, frame: AudioClip) -> None:
-        self.caller_frames.append(TimedFrame(self.tick_ms, frame))
-        await self.session.send(frame)
+        """Send the frame covering [tick, tick + 20 ms) once that time has passed, like a
+        microphone that can only send audio after capturing it."""
+        start = self.tick_ms
         self.tick_ms += FRAME_MS
         await self.clock.sleep_until(self.tick_ms)
+        self.caller_frames.append(TimedFrame(start, frame))
+        await self.session.send(frame)
         self.listener.hear(self.session)
 
     async def _idle(self, duration_ms: float) -> None:

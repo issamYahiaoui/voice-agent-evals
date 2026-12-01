@@ -27,7 +27,7 @@ class _VirtualSession(CallSession):
         agent.start(clock.now_ms())
 
     async def send(self, frame: AudioClip) -> None:
-        self._agent.on_caller_frame(self._clock.now_ms(), frame)
+        self._agent.on_caller_frame(self._clock.now_ms() - frame.duration_ms, frame)
 
     def drain_audio(self) -> list[TimedFrame]:
         frames: list[TimedFrame] = []
@@ -69,7 +69,7 @@ class _RealtimeSession(CallSession):
             )
 
     async def send(self, frame: AudioClip) -> None:
-        self._agent.on_caller_frame(self._clock.now_ms(), frame)
+        self._agent.on_caller_frame(self._clock.now_ms() - frame.duration_ms, frame)
 
     def drain_audio(self) -> list[TimedFrame]:
         frames, self._audio = self._audio, []

@@ -61,7 +61,9 @@ class _PipecatSession(CallSession):
             clip = AudioClip(bytes(audio.audio), int(audio.sample_rate))
             if int(audio.num_channels) == 2:
                 clip = AudioClip.from_samples(clip.samples()[::2], clip.sample_rate)
-            self._audio.append(TimedFrame(now - clip.duration_ms, clip))
+            # Pipecat's output transport paces audio at the sender (write, then sleep one
+            # chunk), so a chunk arrives when it starts playing.
+            self._audio.append(TimedFrame(now, clip))
         elif which == "message":
             message = parse_tool_call(str(frame.message.data))
             if message is not None:
