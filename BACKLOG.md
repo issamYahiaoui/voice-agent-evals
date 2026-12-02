@@ -3,7 +3,7 @@
 Ranked. One item per session, top first, delivered with tests and docs, then ticked. New ideas
 go at the bottom.
 
-- [ ] **OpenTelemetry evaluation events and a Grafana dashboard.** Why: STANDARDS 4.7 asks for
+- [x] **OpenTelemetry evaluation events and a Grafana dashboard.** Why: STANDARDS 4.7 asks for
   `gen_ai.evaluation.result` events with the commit so quality shows beside latency over time;
   Caller emits none yet. Check: with `docker compose --profile obs up`, a `caller run` sends one
   event per assertion (score, pass, scenario, turn, commit) to `grafana/otel-lgtm`, a
