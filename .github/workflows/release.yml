@@ -28,8 +28,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      # semantic-release's GitHub Actions recipe: do not persist the checkout token, so its
+      # own pushes authenticate with GITHUB_TOKEN in the URL.
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0, ref: main }
+        with: { fetch-depth: 0, ref: main, persist-credentials: false }
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -46,12 +48,18 @@ jobs:
           uv sync --locked --all-extras --all-groups
       - name: Start below 1.0.0
         # semantic-release starts at 1.0.0 when no tag exists; seed v0.0.0 on the first commit.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$(git tag -l 'v*')" ]; then
             git tag v0.0.0 "$(git rev-list --max-parents=0 HEAD | tail -1)"
-            git push origin v0.0.0
+            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}" v0.0.0
           fi
       - name: semantic-release
+        id: semantic-release
+        # A failure after tagging (git note push, GitHub Release) is repaired by the next step;
+        # a failure before tagging still fails the job there.
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GIT_AUTHOR_NAME: caller-release-bot
@@ -59,6 +67,10 @@ jobs:
           GIT_COMMITTER_NAME: caller-release-bot
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: pnpm exec semantic-release
+      - name: Every tag has a GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/ensure_release.sh "${{ steps.semantic-release.outcome }}"
       - id: version
         run: echo "version=$(git describe --tags --abbrev=0)" >> "$GITHUB_OUTPUT"
 
