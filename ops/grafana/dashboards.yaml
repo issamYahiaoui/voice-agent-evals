@@ -1,0 +1,9 @@
+# Grafana provisioning for the dashboards in this folder, mounted into grafana/otel-lgtm by
+# the `obs` compose profile.
+apiVersion: 1
+providers:
+  - name: caller
+    type: file
+    options:
+      path: /otel-lgtm/grafana/conf/provisioning/dashboards/caller
+      foldersFromFilesStructure: false
