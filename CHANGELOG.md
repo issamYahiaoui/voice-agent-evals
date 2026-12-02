@@ -3,6 +3,18 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.2.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+### Features
+
+* **ops:** Grafana dashboard and obs compose profile ([fe524a5](https://github.com/issamYahiaoui/voice-agent-evals/commit/fe524a5fd643535b92b4b23fae24d24a8272dc7b))
+* **telemetry:** export assertions as gen_ai.evaluation.result events ([5d369ab](https://github.com/issamYahiaoui/voice-agent-evals/commit/5d369ab28593617855199fcb075c50ff8857086e))
+
+### Bug Fixes
+
+* **example:** sample agent counts its calls as load, not host CPU ([c2c226c](https://github.com/issamYahiaoui/voice-agent-evals/commit/c2c226c7f4edf34fa9acec3b4ca91ddc448372c6))
+* **release:** finish a release whose git note push failed ([09188ee](https://github.com/issamYahiaoui/voice-agent-evals/commit/09188ee9bd7120c4f28a79ff4b310335087b7a20))
+
 ## [0.1.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.0.0...v0.1.0) (2026-12-01)
 
 ### Features
