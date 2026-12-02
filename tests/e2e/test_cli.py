@@ -71,3 +71,55 @@ async def test_with_fixture(caller):
     result = pytester.runpytest("--caller-report=r.html", "-o", "asyncio_mode=auto")
     result.assert_outcomes(passed=3)
     assert (pytester.path / "r.html").exists()
+
+
+def test_cli_sends_telemetry_to_the_collector(
+    scenarios_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
+
+    received: dict[str, list[bytes]] = {"/v1/logs": [], "/v1/traces": []}
+
+    class Collector(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            received.setdefault(self.path, []).append(body)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, format: str, *args: object) -> None:
+            return None
+
+    server = HTTPServer(("127.0.0.1", 0), Collector)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("CALLER_OTEL", "auto")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", f"http://127.0.0.1:{server.server_port}")
+    try:
+        code = main(["run", str(scenarios_dir / "order_status.call.yaml"), "--commit", "e2e1"])
+    finally:
+        server.shutdown()
+    assert code == 0, capsys.readouterr().out
+    assert received["/v1/traces"]
+    events: list[dict[str, str | float | int]] = []
+    for body in received["/v1/logs"]:
+        request = ExportLogsServiceRequest.FromString(body)
+        for resource_logs in request.resource_logs:
+            for scope_logs in resource_logs.scope_logs:
+                for record in scope_logs.log_records:
+                    attributes = {a.key: a.value for a in record.attributes}
+                    events.append(
+                        {
+                            "event": record.event_name,
+                            "label": attributes["gen_ai.evaluation.score.label"].string_value
+                            if "gen_ai.evaluation.score.label" in attributes
+                            else "",
+                            "commit": attributes["vcs.ref.head.revision"].string_value,
+                        }
+                    )
+    evaluations = [e for e in events if e["event"] == "gen_ai.evaluation.result"]
+    assert len(evaluations) == 9
+    assert {e["label"] for e in evaluations} == {"pass"}
+    assert {e["commit"] for e in events} == {"e2e1"}

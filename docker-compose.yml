@@ -1,6 +1,9 @@
 # `docker compose up` places the LiveKit scenario against the sample agent on a local LiveKit
 # dev server, then writes out/report.html. LiveKit needs host networking for WebRTC media
 # (Linux, or Docker Desktop 4.34+ with host networking turned on).
+#
+# `docker compose --profile obs up` also starts grafana/otel-lgtm with the Caller dashboard
+# (http://localhost:3000). The caller sends telemetry only when that collector answers.
 services:
   livekit:
     image: livekit/livekit-server:v1.11.0
@@ -29,7 +32,27 @@ services:
       LIVEKIT_API_KEY: devkey
       LIVEKIT_API_SECRET: secret
       CALLER_LIVEKIT_AGENT_TIMEOUT_S: "60"
+      CALLER_OTEL: auto
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+      CALLER_COMMIT: ${CALLER_COMMIT:-}
     command: ["run", "scenarios/livekit_order_status.call.yaml", "--transport", "livekit",
               "--report", "out/report.html"]
     volumes: ["./out:/app/out"]
-    depends_on: [livekit, agent]
+    depends_on:
+      livekit: { condition: service_started }
+      agent: { condition: service_started }
+      lgtm: { condition: service_healthy, required: false }
+
+  lgtm:
+    profiles: [obs]
+    image: grafana/otel-lgtm:0.41.2
+    ports: ["3000:3000", "4317:4317", "4318:4318"]
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/grafana/conf/provisioning/dashboards/caller/caller-quality.json
+    volumes:
+      - ./ops/grafana/caller-quality.json:/otel-lgtm/grafana/conf/provisioning/dashboards/caller/caller-quality.json:ro
+      - ./ops/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/caller.yaml:ro
+    healthcheck:
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 5s
+      retries: 60

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import socket
+from urllib.parse import urlsplit
+
 from voice_agent_evals.adapters.fake_judge import KeywordJudge
 from voice_agent_evals.adapters.loopback import LoopbackTransport
 from voice_agent_evals.adapters.openai_compatible import (
@@ -11,6 +14,7 @@ from voice_agent_evals.adapters.openai_compatible import (
 from voice_agent_evals.adapters.tone_speech import ToneSpeechToText
 from voice_agent_evals.application.ports import Judge, SpeechToText, Transport
 from voice_agent_evals.application.run_scenario import RunScenario
+from voice_agent_evals.application.telemetry import NoTelemetry, Telemetry
 from voice_agent_evals.config import Settings, TransportName
 
 
@@ -62,4 +66,34 @@ def build_judge(settings: Settings) -> Judge:
 def build_runner(settings: Settings, transport: TransportName | None = None) -> RunScenario:
     return RunScenario(
         build_transport(settings, transport), build_stt(settings), build_judge(settings)
+    )
+
+
+def collector_reachable(endpoint: str, timeout_s: float = 0.3) -> bool:
+    """True when something accepts TCP connections at the OTLP endpoint."""
+    parts = urlsplit(endpoint)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    try:
+        with socket.create_connection((parts.hostname or "localhost", port), timeout_s):
+            return True
+    except OSError:
+        return False
+
+
+def build_telemetry(settings: Settings, *, commit: str, agent: str) -> Telemetry:
+    if settings.otel == "off" or (
+        settings.otel == "auto" and not collector_reachable(settings.otel_endpoint)
+    ):
+        return NoTelemetry()
+    try:
+        from voice_agent_evals.adapters.otel_telemetry import OtelTelemetry
+    except ImportError as error:
+        raise ConfigError(
+            "CALLER_OTEL needs the otel extra: pip install 'voice-agent-evals[otel]'"
+        ) from error
+    return OtelTelemetry.otlp_http(
+        settings.otel_endpoint,
+        commit=commit,
+        agent=agent,
+        capture_content=settings.otel_capture_content,
     )

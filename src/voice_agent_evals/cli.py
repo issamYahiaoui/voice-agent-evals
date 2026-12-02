@@ -19,8 +19,9 @@ from voice_agent_evals.adapters.terminal_report import render
 from voice_agent_evals.adapters.trajectory import to_trajectory
 from voice_agent_evals.application.ports import TransportError
 from voice_agent_evals.application.run_scenario import ScenarioResult
+from voice_agent_evals.application.telemetry import Telemetry
 from voice_agent_evals.config import Settings
-from voice_agent_evals.wiring import ConfigError, build_runner
+from voice_agent_evals.wiring import ConfigError, build_runner, build_telemetry
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -37,25 +38,50 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--trajectories", type=Path, help="write one C1 trajectory JSON per scenario here"
     )
-    run.add_argument("--commit", default="", help="commit id to print in the HTML report")
+    run.add_argument(
+        "--commit",
+        default="",
+        help="commit id for the HTML report and telemetry (default: CALLER_COMMIT or GITHUB_SHA)",
+    )
+    run.add_argument(
+        "--agent",
+        default="",
+        help="agent name on telemetry spans (default: the transport name)",
+    )
     return parser
 
 
-async def _run(args: argparse.Namespace, settings: Settings) -> list[ScenarioResult]:
+async def _run(
+    args: argparse.Namespace, settings: Settings, telemetry: Telemetry
+) -> list[ScenarioResult]:
     runner = build_runner(settings, args.transport)
     results: list[ScenarioResult] = []
     for root in args.paths:
         for path in find_scenarios(root):
             started = time.perf_counter()
             result = await runner(load_scenario(path))
-            results.append(replace(result, wall_time_ms=1000 * (time.perf_counter() - started)))
+            result = replace(result, wall_time_ms=1000 * (time.perf_counter() - started))
+            telemetry.record(result)
+            results.append(result)
     return results
+
+
+def _run_with_telemetry(args: argparse.Namespace, settings: Settings) -> list[ScenarioResult]:
+    telemetry = build_telemetry(
+        settings, commit=args.commit, agent=args.agent or args.transport or settings.transport
+    )
+    try:
+        return asyncio.run(_run(args, settings, telemetry))
+    finally:
+        telemetry.shutdown()
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    settings = Settings()
+    args.commit = args.commit or settings.commit
     try:
-        results = asyncio.run(_run(args, Settings()))
+        results = _run_with_telemetry(args, settings)
     except (ScenarioFileError, TransportError, ConfigError) as error:
         print(f"caller: {error}", file=sys.stderr)
         return 2

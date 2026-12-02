@@ -43,9 +43,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 1,999 lines of Python (+ 134 Jinja) | `scc src` |
-| Test code | 660 lines of Python | `scc tests` |
-| Tests | 69 (90.4% line coverage, suite runs in 62.2 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 2,210 lines of Python (+ 134 Jinja) | `scc src` |
+| Test code | 837 lines of Python | `scc tests` |
+| Tests | 78 (90.8% line coverage, suite runs in 63.2 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
 | Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -133,6 +133,25 @@ async def test_order_status(caller):  # fixture from the pytest plugin
 `caller run --trajectories DIR` writes each call as a C1 trajectory for
 [`agent-trajectory-evals`](https://github.com/issamYahiaoui/agent-trajectory-evals).
 
+### Quality over time in Grafana
+
+```sh
+docker compose --profile obs up         # LiveKit scenario + grafana/otel-lgtm on :3000
+CALLER_OTEL=on uv run caller run scenarios   # or any run, with a collector on :4318
+```
+
+With the `obs` profile up, every `caller run` exports one `invoke_agent` span per scenario,
+one `gen_ai.evaluation.result` event per assertion (pass or fail, scenario, turn, commit) and
+one `caller.turn` event per caller turn with its reply latency, using the OpenTelemetry GenAI
+conventions pinned to v0.1.0. The provisioned dashboard,
+[`ops/grafana/caller-quality.json`](ops/grafana/caller-quality.json), shows pass rate and p95
+reply latency per scenario and per commit, and lists failed assertions with links to their
+traces. Without the profile nothing is sent (`CALLER_OTEL` defaults to `off`), and
+transcripts stay out of telemetry unless `CALLER_OTEL_CAPTURE_CONTENT=true`.
+([ADR 6](docs/adr/0006-telemetry-evaluation-events.md))
+
+<img src="assets/grafana-dashboard.png" alt="Grafana dashboard: assertion pass rate 98.2%, pass rate and p95 reply latency per scenario, pass rate by commit, and one failed respond_within_ms assertion." width="900">
+
 ## Design decisions and tradeoffs
 
 - **Recorded callers, not synthesised ones.** The caller audio is the same bytes on every run,
@@ -153,6 +172,10 @@ async def test_order_status(caller):  # fixture from the pytest plugin
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
 - **One HTML file per run** with the call audio embedded, so a CI artifact is enough to hear
   a failure. ([ADR 5](docs/adr/0005-reports.md))
+- **Results over time in Loki, not Prometheus.** A test run is a short process that exports
+  once, which counters and histograms handle badly; the dashboard computes pass rate and p95
+  latency from the evaluation events with LogQL.
+  ([ADR 6](docs/adr/0006-telemetry-evaluation-events.md))
 
 ## Comparison
 

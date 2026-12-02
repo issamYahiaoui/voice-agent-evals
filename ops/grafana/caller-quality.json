@@ -1,0 +1,412 @@
+{
+  "uid": "caller-quality",
+  "title": "Caller: voice agent quality",
+  "tags": [
+    "caller",
+    "agent-series",
+    "gen_ai"
+  ],
+  "description": "gen_ai.evaluation.result and caller.turn events from caller run (semconv GenAI v0.1.0).",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "transport",
+        "label": "Transport",
+        "type": "custom",
+        "query": "loopback,livekit,pipecat",
+        "includeAll": true,
+        "allValue": ".+",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Assertion pass rate",
+      "type": "stat",
+      "description": "Share of gen_ai.evaluation.result events labelled pass in the selected range.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_score_label=\"pass\" [$__range])) / sum(count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_name!=\"\" [$__range]))",
+          "legendFormat": "pass rate",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Pass rate per scenario",
+      "type": "bargauge",
+      "description": "Assertions passed / assertions checked, per scenario, over the selected range.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 9,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (caller_scenario_name) (count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_score_label=\"pass\" [$__range])) / sum by (caller_scenario_name) (count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_name!=\"\" [$__range]))",
+          "legendFormat": "{{caller_scenario_name}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "p95 reply latency per scenario",
+      "type": "bargauge",
+      "description": "95th percentile of caller.turn reply latency (end of caller speech to agent speech onset).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 9,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"caller\"} | caller_transport=~\"$transport\" | caller_turn_reply_latency_ms!=\"\" | unwrap caller_turn_reply_latency_ms [$__range]) by (caller_scenario_name)",
+          "legendFormat": "{{caller_scenario_name}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1000
+              },
+              {
+                "color": "red",
+                "value": 2000
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Pass rate over time",
+      "type": "timeseries",
+      "description": "Pass rate per scenario for each run window.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (caller_scenario_name) (count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_score_label=\"pass\" [$__auto])) / sum by (caller_scenario_name) (count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_name!=\"\" [$__auto]))",
+          "legendFormat": "{{caller_scenario_name}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "title": "p95 reply latency over time",
+      "type": "timeseries",
+      "description": "p95 reply latency per scenario for each run window.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"caller\"} | caller_transport=~\"$transport\" | caller_turn_reply_latency_ms!=\"\" | unwrap caller_turn_reply_latency_ms [$__auto]) by (caller_scenario_name)",
+          "legendFormat": "{{caller_scenario_name}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Pass rate by commit",
+      "type": "bargauge",
+      "description": "vcs.ref.head.revision is the commit given with --commit, CALLER_COMMIT or GITHUB_SHA.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (vcs_ref_head_revision) (count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_score_label=\"pass\" [$__range])) / sum by (vcs_ref_head_revision) (count_over_time({service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_name!=\"\" [$__range]))",
+          "legendFormat": "{{vcs_ref_head_revision}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Failed assertions",
+      "type": "logs",
+      "description": "One line per failed assertion; the explanation is present only with CALLER_OTEL_CAPTURE_CONTENT=true. Each line links to its trace.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"caller\"} | caller_transport=~\"$transport\" | gen_ai_evaluation_score_label=\"fail\" | line_format \"{{.caller_scenario_name}} turn {{.caller_turn_index}} {{.gen_ai_evaluation_name}} {{.gen_ai_evaluation_explanation}}\"",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    }
+  ]
+}
