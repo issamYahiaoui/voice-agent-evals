@@ -38,3 +38,13 @@ class Settings(BaseSettings):
     pipecat_url: str = "ws://localhost:8765"
 
     report_path: str | None = None
+
+    # Telemetry: off by default. "auto" sends only when the OTLP endpoint answers, which is
+    # what `docker compose --profile obs up` provides.
+    otel: Literal["off", "on", "auto"] = "off"
+    otel_endpoint: str = Field(
+        default="http://localhost:4318",
+        validation_alias=AliasChoices("OTEL_EXPORTER_OTLP_ENDPOINT", "CALLER_OTEL_ENDPOINT"),
+    )
+    otel_capture_content: bool = False
+    commit: str = Field(default="", validation_alias=AliasChoices("CALLER_COMMIT", "GITHUB_SHA"))

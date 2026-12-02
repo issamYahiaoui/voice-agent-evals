@@ -17,6 +17,11 @@ dependencies = [
 [project.optional-dependencies]
 livekit = ["livekit>=1.2,<2", "livekit-api>=1.0"]
 pipecat = ["pipecat-ai[websocket]>=1.17,<2"]
+otel = [
+  "opentelemetry-api>=1.45,<2",
+  "opentelemetry-sdk>=1.45,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.45,<2",
+]
 
 [project.scripts]
 caller = "voice_agent_evals.cli:main"
