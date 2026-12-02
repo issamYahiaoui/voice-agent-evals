@@ -39,7 +39,16 @@ from voice_agent_evals.domain.audio import FRAME_MS, SAMPLE_RATE, AudioClip
 SCRIPT = Path(os.environ.get("CALLER_AGENT_SCRIPT", "scenarios/livekit_order_status.call.yaml"))
 ORDERS = {"42": "ships today and arrives friday"}
 
-server = AgentServer()
+MAX_CALLS = 4
+
+
+def calls_load(server: AgentServer) -> float:
+    """Load as the share of MAX_CALLS in progress. The default is host CPU, which the caller and
+    pytest share with this agent in CI; a CPU spike there made the worker refuse the only job."""
+    return min(len(server.active_jobs) / MAX_CALLS, 1.0)
+
+
+server = AgentServer(load_fnc=calls_load)
 
 
 async def report_tool_call(room: rtc.Room, message: ToolCallMessage) -> None:
