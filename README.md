@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,334 lines of Python (+ 134 Jinja) | `scc src` |
-| Test code | 891 lines of Python | `scc tests` |
-| Tests | 85 (91.1% line coverage, suite runs in 68.2 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 2,346 lines of Python (+ 92 CSS, 168 Jinja) | `scc src` |
+| Test code | 939 lines of Python | `scc tests` |
+| Tests | 90 (91.1% line coverage, suite runs in 66.4 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
 | Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -191,6 +191,9 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
 - **The playground runs the real package, not a port of it.** The wheel runs under Pyodide in
   a Web Worker; there is no server to run or abuse. The cost is a 13 MB first load and
   loopback only. ([ADR 7](docs/adr/0007-browser-playground.md))
+- **Black and white, states as shapes and words.** The site, playground and report share one
+  stylesheet with only neutral greys, so pass and fail never depend on telling green from red.
+  ([ADR 8](docs/adr/0008-black-and-white-pages.md))
 
 ## Comparison
 
