@@ -35,7 +35,8 @@ async def test_html_report_inlines_the_design_stylesheet_and_has_a_theme_switch(
     html = render_report([await run_loopback(scenario("order_status"))])
     assert "--page: #0a0a0a" in html
     assert '<html lang="en">' in html  # dark unless the visitor switched
-    assert "data-theme-toggle" in html
+    assert '<button class="theme" type="button" aria-label="Light theme"></button>' in html
+    assert "window.ink" in html  # the shared behaviour script is inlined, not linked
     assert "<link" not in html
 
 

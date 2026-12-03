@@ -83,6 +83,46 @@ function cell(text, className) {
 
 const ms = (value) => (value === null || value === undefined ? "—" : `${Math.round(value)} ms`);
 
+const HEADS = [["Turn"], ["Reply latency", "num"], ["Agent said"], ["Tools"], ["Stopped in", "num"]];
+
+// A fresh table per run, so ink.table wires its sort buttons once per table.
+function showTurns(turns) {
+  const table = document.createElement("table");
+  table.className = "data";
+  table.id = "turns";
+  const head = table.createTHead().insertRow();
+  for (const [label, className] of HEADS) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    if (className) th.className = className;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const t of turns) {
+    const tr = body.insertRow();
+    tr.append(
+      cell(t.turn),
+      cell(ms(t.latency_ms), "num"),
+      cell(t.said || "—"),
+      cell(t.tools.join(", ") || "—"),
+      cell(ms(t.stopped_in_ms), "num"),
+    );
+  }
+  $("turns-wrap").replaceChildren(table);
+  window.ink?.table(table);
+}
+
+// The run's result as a folding tree, without the two long text fields shown elsewhere.
+function showJson(result) {
+  const { report_html: _report, terminal: _terminal, ...rest } = result;
+  const pre = document.createElement("pre");
+  pre.className = "json";
+  pre.textContent = JSON.stringify(rest, null, 2);
+  $("json-block").querySelector("figcaption ~ *").replaceWith(pre);
+  window.ink?.json(pre, rest);
+}
+
 function render(result) {
   if (!result.ok) {
     $("output").hidden = true;
@@ -123,20 +163,10 @@ function render(result) {
     list.replaceChildren(li);
   }
 
-  $("turns").replaceChildren(
-    ...result.turns.map((t) => {
-      const tr = document.createElement("tr");
-      tr.append(
-        cell(t.turn),
-        cell(ms(t.latency_ms), "num"),
-        cell(t.said || "—"),
-        cell(t.tools.join(", ") || "—"),
-        cell(ms(t.stopped_in_ms), "num"),
-      );
-      return tr;
-    }),
-  );
+  showTurns(result.turns);
+  showJson(result);
   $("terminal").textContent = result.terminal;
+  window.ink?.code($("terminal"));
   state.report = result.report_html;
   showReport();
   $("output").hidden = false;
@@ -193,7 +223,7 @@ function showReport() {
 }
 
 async function main() {
-  document.addEventListener("themechange", showReport);
+  document.documentElement.addEventListener("ink:theme", showReport);
   try {
     const response = await fetch(new URL("manifest.json", import.meta.url));
     state.manifest = await response.json();

@@ -10,16 +10,17 @@
 <link rel="stylesheet" href="ink.css">
 <link rel="stylesheet" href="site.css">
 <script src="theme.js"></script>
+<script src="ink.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="./">Caller</a>
   <nav aria-label="Links">
-    <a href="https://github.com/issamYahiaoui/voice-agent-evals" data-keep>GitHub</a>
     <a href="https://agent-stack.mr-issam-yahiaoui.workers.dev" data-keep>All projects</a>
+    <a href="https://github.com/issamYahiaoui/voice-agent-evals" data-keep>GitHub</a>
   </nav>
-  <button type="button" class="theme" data-theme-toggle>Light</button>
+  <button class="theme" type="button" aria-label="Light theme"></button>
 </div></header>
 <main id="main" class="wrap page">
   <div class="hero">
@@ -31,44 +32,77 @@
       <a class="btn outline" href="report.html">Latest report</a>
     </div>
     <p class="meta">Version {{VERSION}} · commit <code>{{COMMIT}}</code> · built {{DATE}}</p>
+    <figure class="media">
+      <img src="demo.gif" alt="Terminal: caller run executes four scenarios on the loopback fake agent and prints per-turn latency, transcripts and tool calls; then pytest runs the same files." width="1200" height="760">
+    </figure>
   </div>
-  <figure class="media">
-    <img src="demo.gif" alt="Terminal: caller run executes four scenarios on the loopback fake agent and prints per-turn latency, transcripts and tool calls; then pytest runs the same files." width="1200" height="760">
-  </figure>
 
   <section aria-labelledby="playground">
     <h2 id="playground">Playground</h2>
-    <p><a href="playground/">The playground</a> runs Caller's own Python code in your browser with Pyodide: choose one of four recorded scenarios, change what it must pass (said, tool called, reply latency, barge-in limit), and get the verdict and the HTML report with the call audio. The agent there is the scripted loopback fake; nothing you type leaves the page.</p>
+    <p class="intro"><a href="playground/">The playground</a> runs Caller's own Python code in your browser with Pyodide: choose one of four recorded scenarios, change what it must pass, and get the verdict and the HTML report with the call audio. The agent there is the scripted loopback fake; nothing you type leaves the page.</p>
+    <div class="body"><a class="btn arrow" href="playground/">Open the playground</a></div>
   </section>
 
   <section aria-labelledby="walkthrough">
     <h2 id="walkthrough">Walkthrough</h2>
-    <figure class="media">
+    <p class="intro">About 90 seconds, captioned: a scenario file, a run on the loopback fake, the HTML report with the call audio, and a failing barge-in.</p>
+    <figure class="media body">
       <video src="walkthrough.mp4" controls preload="metadata" poster="demo-still.png" width="900"></video>
     </figure>
   </section>
 
-  <section aria-labelledby="report">
-    <h2 id="report">Latest report</h2>
-    <p>The bundled scenarios, run on the loopback fake agent at this commit: <a href="report.html">open the HTML report</a> (timeline, call audio, transcripts, latency, assertions).</p>
-  </section>
-
   <section aria-labelledby="quickstart">
     <h2 id="quickstart">Quickstart</h2>
-<pre>git clone https://github.com/issamYahiaoui/voice-agent-evals && cd voice-agent-evals
+    <p class="intro">Three commands. No server and no API key: the bundled scenarios run on the in-process loopback fake agent.</p>
+    <figure class="block body">
+      <figcaption>shell</figcaption>
+<pre><code data-lang="sh">git clone https://github.com/issamYahiaoui/voice-agent-evals &amp;&amp; cd voice-agent-evals
 uv sync --all-extras
-uv run caller run scenarios --report out/report.html</pre>
+uv run caller run scenarios --report out/report.html</code></pre>
+    </figure>
+  </section>
+
+  <section aria-labelledby="scenario">
+    <h2 id="scenario">A scenario</h2>
+    <p class="intro">One YAML file per call. Each caller turn is a recorded audio file, never synthesised at test time, followed by what the agent must do in reply.</p>
+    <figure class="block body">
+      <figcaption>order_status.call.yaml</figcaption>
+<pre><code data-lang="yaml">{{SCENARIO}}</code></pre>
+    </figure>
   </section>
 
   <section aria-labelledby="checks">
     <h2 id="checks">What it checks</h2>
-    <ul>
-      <li>said and never said, by text, pattern or meaning (judge)</li>
-      <li>tool called, with a subset of arguments</li>
-      <li>per-turn response latency</li>
-      <li>barge-in: the agent stops within a limit when the caller cuts in</li>
-    </ul>
-    <p>Transports: in-process loopback fake (CI, no keys), LiveKit (joins a room as a participant), Pipecat (websocket transport with the protobuf serializer).</p>
+    <p class="intro">Every expectation is checked against the recorded timeline of the call, so a failure points at a turn and a number.</p>
+    <figure class="block body">
+      <figcaption>Assertions</figcaption>
+      <div class="scroll">
+        <table class="data">
+          <thead><tr><th scope="col">Assertion</th><th scope="col">In the YAML</th><th scope="col">Passes when</th></tr></thead>
+          <tbody>
+            <tr><td>Said</td><td><code>said: ships today</code></td><td>The agent's reply contains the text, matches a pattern, or means it (judge)</td></tr>
+            <tr><td>Never said</td><td><code>never_say: [as an ai]</code></td><td>No reply in the whole call contains it</td></tr>
+            <tr><td>Tool called</td><td><code>tool_called: lookup_order</code></td><td>The agent called the tool in this turn, with at least the given arguments</td></tr>
+            <tr><td>Tool not called</td><td><code>tool_not_called: lookup_order</code></td><td>The agent did not call it in this turn</td></tr>
+            <tr><td>Reply latency</td><td><code>respond_within_ms: 1500</code></td><td>The agent starts speaking within the limit after the caller stops</td></tr>
+            <tr><td>Barge-in</td><td><code>barge_in: { after_ms: 1200, stop_within_ms: 400 }</code></td><td>The agent stops talking within the limit after the caller cuts in</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  </section>
+
+  <section aria-labelledby="transports">
+    <h2 id="transports">Transports and the report</h2>
+    <p class="intro">The same scenario file runs on any transport, and every run can write one self-contained HTML report.</p>
+    <div class="prose body">
+      <ul>
+        <li><strong>loopback</strong>: an in-process scripted fake agent, for CI with no server and no keys.</li>
+        <li><strong>livekit</strong>: joins a LiveKit room as a participant, plays the caller and records the agent.</li>
+        <li><strong>pipecat</strong>: talks to a Pipecat bot over its websocket transport with the protobuf serializer.</li>
+      </ul>
+      <p>The <a href="report.html">latest report</a> is the bundled scenarios run on the loopback fake at this commit: a timeline of who spoke when, the call audio, transcripts, latencies and every assertion.</p>
+    </div>
   </section>
 </main>
 <footer class="foot"><div class="wrap">

@@ -4,24 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
-<script>try { if (localStorage.getItem("caller-theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
+<script>try { if (localStorage.theme === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
 <style>
 {{ ink_css | safe }}
 </style>
 <style>
   /* The report's own rules on top of the design tokens above. A state is a shape plus a word. */
   body { font-size: 15px; }
-  main { padding-block: var(--space-32) var(--space-60); }
+  /* Same rhythm as the site: 88px between sections, 12px from heading to intro, 24px to content. */
+  main { padding-block: var(--space-60) var(--space-88); }
   main h1 { font-size: clamp(30px, 4vw, 44px); }
   main h2 { font-size: 22px; }
-  .summary { margin: var(--space-16) 0 var(--space-24); font-size: 17px; }
+  main > .meta { margin-top: var(--space-12); }
+  .summary { margin: var(--space-24) 0; font-size: 18px; }
   .summary strong { font-weight: 500; }
-  section.scenario { padding: clamp(16px, 3vw, 24px); margin: 0 0 var(--space-24); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--fill); }
+  section.scenario { padding: var(--space-24); margin: 0 0 var(--space-24); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--fill); }
+  @media (max-width: 820px) { section.scenario { padding: var(--space-16); } }
   section.scenario.failed { border: 1px dashed var(--ink); }
-  .head { display: flex; gap: var(--space-12); align-items: baseline; flex-wrap: wrap; }
-  .head + .meta { margin-top: var(--space-4); }
-  audio { width: 100%; margin: var(--space-16) 0 var(--space-4); }
-  .timeline { width: 100%; overflow-x: auto; margin-top: var(--space-8); }
+  .head { display: flex; gap: var(--space-8) var(--space-12); align-items: baseline; flex-wrap: wrap; }
+  .head + .meta { margin-top: var(--space-8); }
+  audio { display: block; width: 100%; margin: var(--space-24) 0 var(--space-8); }
+  .timeline { width: 100%; overflow-x: auto; margin-top: var(--space-16); }
   svg { display: block; cursor: pointer; }
   .lane { fill: var(--ink-meta); font: 500 11px var(--font-sans); }
   .caller { fill: var(--ink); }
@@ -30,21 +33,24 @@
   .lat { fill: var(--ink-meta); font: 10px var(--font-mono); }
   .lat.failed { fill: var(--ink); font-weight: 600; text-decoration: underline; }
   .playhead { stroke: var(--ink); stroke-width: 1; }
-  .legend { display: flex; flex-wrap: wrap; gap: var(--space-16); margin-top: var(--space-8); }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-16); margin-top: var(--space-16); }
   .key { display: inline-flex; align-items: center; gap: var(--space-8); }
   .key::before { content: ""; width: 18px; height: 10px; border-radius: 2px; }
   .key.caller-key::before { background: var(--ink); }
   .key.agent-key::before { border: 1px dashed var(--ink); }
-  .scroll { margin-top: var(--space-16); }
-  th, td { padding-block: var(--space-8); }
-  tr.failed td { background: var(--fill-2); }
-  tr.failed td:first-child { box-shadow: inset 3px 0 0 var(--ink); padding-inline-start: var(--space-8); }
-  td:first-child, th:first-child { padding-inline-start: var(--space-8); }
+  .block { margin-top: var(--space-24); }
+  .data td { vertical-align: middle; }
+  tr.failed > td { background: var(--fill-2); }
+  tr.failed > td:first-child { border-inline-start: 3px solid var(--ink); padding-inline-start: 13px; }
   td .state { font-size: 12px; margin-top: var(--space-4); }
-  button.seek { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: 500 13px/1 var(--font-sans); cursor: pointer; }
+  /* Play from this turn: a 44px icon button. The last column's icon sits on the block's 16px inset. */
+  .data td.act { width: 44px; padding-block: 0; padding-inline-end: 4px; text-align: end; }
+  button.seek { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }
+  button.seek::before { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--play) center / contain no-repeat; mask: var(--play) center / contain no-repeat; }
+  button.seek { --play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 1.5v11l9.5-5.5z'/%3E%3C/svg%3E"); }
   button.seek:hover { background: var(--fill-2); }
-  ul.asserts { list-style: none; padding: 0; margin: var(--space-16) 0 0; display: grid; gap: var(--space-4); font-size: 14px; }
-  ul.asserts li { padding: var(--space-8) var(--space-12); border: 1px solid var(--line); border-radius: var(--radius-input); color: var(--ink-secondary); }
+  ul.asserts { list-style: none; padding: 0; margin: var(--space-24) 0 0; display: grid; gap: var(--space-8); font-size: 14px; }
+  ul.asserts li { padding: var(--space-8) var(--space-16); border: 1px solid var(--line); border-radius: var(--radius-input); color: var(--ink-secondary); }
   ul.asserts li.failed { border: 1px dashed var(--ink); background: var(--fill-2); color: var(--ink); }
   ul.asserts .state { margin-inline-end: var(--space-8); color: var(--ink); vertical-align: middle; }
   ul.asserts strong { color: var(--ink); font-weight: 500; }
@@ -55,10 +61,10 @@
 <header class="top"><div class="wrap">
   <span class="brand">Caller</span>
   <nav aria-label="Links">
-    <a href="https://github.com/issamYahiaoui/voice-agent-evals" data-keep>GitHub</a>
     <a href="https://agent-stack.mr-issam-yahiaoui.workers.dev" data-keep>All projects</a>
+    <a href="https://github.com/issamYahiaoui/voice-agent-evals" data-keep>GitHub</a>
   </nav>
-  <button type="button" class="theme" data-theme-toggle aria-label="Switch to the light theme">Light</button>
+  <button class="theme" type="button" aria-label="Light theme"></button>
 </div></header>
 <main class="wrap">
   <h1>{{ title }}</h1>
@@ -97,9 +103,11 @@
         </g>
       </svg>
     </div>
+    <figure class="block">
+    <figcaption>Turns</figcaption>
     <div class="scroll">
-    <table>
-      <thead><tr><th>Turn</th><th>Caller</th><th>Agent</th><th>Latency</th><th>Tools</th><th></th></tr></thead>
+    <table class="data">
+      <thead><tr><th scope="col">Turn</th><th scope="col">Caller</th><th scope="col">Agent</th><th scope="col" class="num">Latency</th><th scope="col">Tools</th><th scope="col"><span class="sr">Play</span></th></tr></thead>
       <tbody>
       {% for o in r.outcomes %}
       {% if o.caller is not none or o.transcript %}
@@ -107,15 +115,16 @@
         <td>{{ 'greeting' if o.index < 0 else o.index + 1 }}{% if o.index in s.failed_turns %}<br><span class="state fail">fail</span>{% endif %}</td>
         <td dir="auto">{{ r.scenario.turns[o.index].transcript if o.index >= 0 else '' }}{% if o.caller is not none and o.caller.barge_in %} <em>(cuts in)</em>{% endif %}</td>
         <td dir="auto">{{ o.transcript or '—' }}</td>
-        <td class="nowrap">{{ '%.0f ms' % o.latency_ms if o.latency_ms is not none else '—' }}{% if o.barge_in_reaction_ms is not none %}<br><span class="meta">stopped in {{ '%.0f' % o.barge_in_reaction_ms }} ms</span>{% endif %}</td>
+        <td class="nowrap num" data-value="{{ '%.0f' % o.latency_ms if o.latency_ms is not none else '' }}">{{ '%.0f ms' % o.latency_ms if o.latency_ms is not none else '—' }}{% if o.barge_in_reaction_ms is not none %}<br><span class="meta">stopped in {{ '%.0f' % o.barge_in_reaction_ms }} ms</span>{% endif %}</td>
         <td>{% for c in o.tool_calls %}<code>{{ c.name }}({{ c.arguments | tojson }})</code><br>{% endfor %}</td>
-        <td class="nowrap"><button class="seek" data-t="{{ '%.3f' % ((o.caller.start_ms if o.caller is not none else o.window_start_ms) / 1000) }}">Play</button></td>
+        <td class="act"><button class="seek" type="button" aria-label="Play turn {{ 'greeting' if o.index < 0 else o.index + 1 }}" title="Play from here" data-t="{{ '%.3f' % ((o.caller.start_ms if o.caller is not none else o.window_start_ms) / 1000) }}"></button></td>
       </tr>
       {% endif %}
       {% endfor %}
       </tbody>
     </table>
     </div>
+    </figure>
     <ul class="asserts">
       {% for a in r.assertions %}
       <li class="{{ 'failed' if not a.passed }}"><span class="state {{ 'ok' if a.passed else 'fail' }}">{{ 'pass' if a.passed else 'fail' }}</span>turn {{ 'greeting' if a.turn < 0 else a.turn + 1 }} · <strong>{{ a.kind }}</strong> · <span dir="auto">{{ a.message }}</span></li>
@@ -125,25 +134,9 @@
   {% endfor %}
 </main>
 <script>
-  // Dark by default; the header button switches to light and the choice is remembered when
-  // the browser allows storage (a sandboxed frame does not, and the switch still works).
-  (() => {
-    const root = document.documentElement;
-    const key = "caller-theme";
-    const button = document.querySelector("[data-theme-toggle]");
-    const label = () => {
-      const light = root.dataset.theme === "light";
-      button.textContent = light ? "Dark" : "Light";
-      button.setAttribute("aria-label", light ? "Switch to the dark theme" : "Switch to the light theme");
-    };
-    label();
-    button.addEventListener("click", () => {
-      const light = root.dataset.theme !== "light";
-      if (light) root.dataset.theme = "light"; else delete root.dataset.theme;
-      try { localStorage.setItem(key, light ? "light" : "dark"); } catch {}
-      label();
-    });
-  })();
+{{ ink_js | safe }}
+</script>
+<script>
   for (const section of document.querySelectorAll("section.scenario")) {
     const audio = section.querySelector("audio");
     const svg = section.querySelector("svg");

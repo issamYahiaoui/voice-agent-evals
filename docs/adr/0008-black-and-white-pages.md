@@ -1,6 +1,6 @@
 # 8. Black and white pages from one stylesheet
 
-Date: 2026-12-03 · Status: accepted
+Date: 2026-12-03 · Status: accepted; the theme switch and storage key are updated by ADR 9
 
 ## Context
 
