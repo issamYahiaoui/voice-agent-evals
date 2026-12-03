@@ -7,7 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
-PACKAGED_CSS = ROOT / "src" / "voice_agent_evals" / "adapters" / "templates" / "ink.css"
+TEMPLATES = ROOT / "src" / "voice_agent_evals" / "adapters" / "templates"
+THEME_BUTTON = '<button class="theme" type="button" aria-label="Light theme"></button>'
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 FUNCTIONAL = re.compile(r"\b(?:rgba?|hsla?)\(([^)]*)\)")
 PAGES = [SITE / "index.html", SITE / "404.html", SITE / "playground" / "index.html"]
@@ -17,7 +18,7 @@ def _styles() -> list[Path]:
     return [
         *sorted(SITE.rglob("*.css")),
         *PAGES,
-        ROOT / "src" / "voice_agent_evals" / "adapters" / "templates" / "report.html.j2",
+        TEMPLATES / "report.html.j2",
     ]
 
 
@@ -28,8 +29,9 @@ def _is_grey(hex_value: str) -> bool:
     return r == g == b
 
 
-def test_the_report_ships_the_same_stylesheet_as_the_site() -> None:
-    assert PACKAGED_CSS.read_bytes() == (SITE / "ink.css").read_bytes()
+def test_the_report_ships_the_same_stylesheet_and_script_as_the_site() -> None:
+    for name in ("ink.css", "ink.js"):
+        assert (TEMPLATES / name).read_bytes() == (SITE / name).read_bytes(), name
 
 
 def test_the_fonts_and_their_licence_are_served_by_the_site() -> None:
@@ -46,12 +48,24 @@ def test_no_colour_with_a_hue_is_left_in_any_stylesheet() -> None:
         assert not FUNCTIONAL.search(text), f"{path.relative_to(ROOT)} uses rgb()/hsl() colours"
 
 
-def test_every_page_loads_the_stylesheet_the_theme_switch_and_the_header() -> None:
+def test_every_page_loads_the_design_and_the_header_in_order() -> None:
+    for page in [*PAGES, TEMPLATES / "report.html.j2"]:
+        html = page.read_text(encoding="utf-8")
+        assert "ink.css" in html or "ink_css" in html, page
+        assert "ink.js" in html or "ink_js" in html, page
+        assert 'data-theme="dark"' not in html, page
+        header = html[html.index('<header class="top">') : html.index("</header>")]
+        brand = header.index('class="brand"')
+        projects = header.index("https://agent-stack.mr-issam-yahiaoui.workers.dev")
+        github = header.index("https://github.com/issamYahiaoui/voice-agent-evals")
+        theme = header.index(THEME_BUTTON)
+        assert brand < projects < github < theme, page
+
+
+def test_no_bare_pre_outside_a_block() -> None:
     for page in PAGES:
         html = page.read_text(encoding="utf-8")
-        assert "ink.css" in html, page
-        assert "theme.js" in html, page
-        assert "data-theme-toggle" in html, page
-        assert "https://github.com/issamYahiaoui/voice-agent-evals" in html, page
-        assert "https://agent-stack.mr-issam-yahiaoui.workers.dev" in html, page
-        assert 'data-theme="dark"' not in html, page
+        for match in re.finditer(r"<pre\b", html):
+            opened = html.rfind('<figure class="block', 0, match.start())
+            assert opened != -1, page
+            assert html.rfind("</figure>", opened, match.start()) == -1, page
