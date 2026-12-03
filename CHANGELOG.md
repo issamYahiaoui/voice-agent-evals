@@ -3,6 +3,14 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.4.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.3.0...v0.4.0) (2026-12-03)
+
+### Features
+
+* **playground:** black and white restyle; states as shapes and words ([bd9ce19](https://github.com/issamYahiaoui/voice-agent-evals/commit/bd9ce19eee14a6265a25b1475fbbaa3f244cde95))
+* **report:** black and white HTML report with the site stylesheet inlined ([3901e4d](https://github.com/issamYahiaoui/voice-agent-evals/commit/3901e4d0250038775dc724f76f72cb1ef95fd38e))
+* **site:** black and white home and 404 pages with a theme switch ([9f066e8](https://github.com/issamYahiaoui/voice-agent-evals/commit/9f066e8191b510aca2ec5481e8b15e0c7a355d94))
+
 ## [0.3.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### Features
