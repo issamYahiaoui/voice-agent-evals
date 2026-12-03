@@ -3,6 +3,14 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.5.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.4.0...v0.5.0) (2026-12-03)
+
+### Features
+
+* **playground:** turns as a sortable table, result as a JSON tree, aligned columns ([3fdf15c](https://github.com/issamYahiaoui/voice-agent-evals/commit/3fdf15c40ae97b18b816cf76a64508587b67a836))
+* **report:** shared table block, icon play and theme buttons, same spacing as the site ([7f89605](https://github.com/issamYahiaoui/voice-agent-evals/commit/7f896056c637ffd2c41dc948063dc9a07274df44))
+* **site:** icon theme switch, shared code and table blocks, measured section rhythm ([16d9674](https://github.com/issamYahiaoui/voice-agent-evals/commit/16d9674bba85ff6e38da16dd1fdcbed10a00288d))
+
 ## [0.4.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 ### Features
