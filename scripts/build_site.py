@@ -4,6 +4,7 @@ report, playground."""
 from __future__ import annotations
 
 import datetime as dt
+import html
 import json
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ COPY = {
     "out/report.html": "report.html",
     "site/404.html": "404.html",
     "site/ink.css": "ink.css",
+    "site/ink.js": "ink.js",
     "site/site.css": "site.css",
     "site/theme.js": "theme.js",
 }
@@ -98,6 +100,12 @@ def build_playground(version: str, commit: str) -> None:
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
 
+def _example_scenario() -> str:
+    """The order-status scenario as shown on the home page: the file up to its fake agent."""
+    text = (ROOT / "scenarios" / "order_status.call.yaml").read_text(encoding="utf-8")
+    return text.split("# The scripted fake agent", 1)[0].rstrip()
+
+
 def main() -> None:
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir(parents=True)
@@ -116,6 +124,7 @@ def main() -> None:
     page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
     page = page.replace("{{VERSION}}", version).replace("{{COMMIT}}", commit)
     page = page.replace("{{DATE}}", dt.datetime.now(dt.UTC).strftime("%Y-%m-%d"))
+    page = page.replace("{{SCENARIO}}", html.escape(_example_scenario(), quote=False))
     (DIST / "index.html").write_text(page, encoding="utf-8")
     build_playground(version, commit)
     print(f"site built in {DIST.relative_to(ROOT)}")

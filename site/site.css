@@ -1,15 +1,17 @@
-/* Caller's own rules on top of ink.css. Only its variables; no colours of our own. */
-.page { padding-block: var(--space-40) var(--space-60); }
-.page > section { margin-top: var(--space-60); }
-.page h2 { margin-bottom: var(--space-16); }
-.page p + p, .page p + pre, .page pre + p, .page ul + p { margin-top: var(--space-12); }
+/* Caller's own rules on top of ink.css. Only its variables; no colours of our own.
+   Rhythm: a section starts 88px after the last one, its heading sits 12px above its intro,
+   and the content starts 24px below the intro. Gaps come only from the spacing scale. */
+.page { padding-block: var(--space-60) 0; }
+.page > section, .page > .play { margin-top: var(--space-88); }
+.page section > h2 + .intro { margin-top: var(--space-12); }
+.page section > .body { margin-top: var(--space-24); }
+.intro { max-width: 72ch; color: var(--ink-secondary); }
 .hero .lead { margin-top: var(--space-16); }
 .hero .acts { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-24); }
 .hero .meta { margin-top: var(--space-16); }
-.media { margin-top: var(--space-32); }
+.hero .media { margin-top: var(--space-40); }
 .media img, .media video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); }
-.page pre { padding: var(--space-16); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); line-height: 1.6; }
-.page ul { margin: 0; padding-inline-start: 20px; color: var(--ink-secondary); }
-.page li + li { margin-top: var(--space-4); }
-.page > section > p { max-width: 72ch; color: var(--ink-secondary); }
+.block code { font-size: 13px; }
+.data td code { color: var(--ink); white-space: nowrap; }
 .missing { min-height: 50vh; display: grid; align-content: center; gap: var(--space-16); }
+.missing .btn { justify-self: start; margin-top: var(--space-8); }
