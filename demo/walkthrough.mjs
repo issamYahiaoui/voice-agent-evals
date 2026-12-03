@@ -9,18 +9,21 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
 
 const style = `
-  body{margin:0;background:#0d1117;color:#e6edf3;font:22px/1.5 system-ui,sans-serif}
+  @font-face{font-family:"Outfit";src:url("${new URL("../site/fonts/outfit-500.woff2", import.meta.url).href}")}
+  @font-face{font-family:"DM Sans";src:url("${new URL("../site/fonts/dm-sans-400.woff2", import.meta.url).href}")}
+  @font-face{font-family:"JetBrains Mono";src:url("${new URL("../site/fonts/jetbrains-mono-400.woff2", import.meta.url).href}")}
+  body{margin:0;background:#0a0a0a;color:#f5f5f5;font:22px/1.5 "DM Sans",system-ui,sans-serif}
   .card{height:${H}px;display:flex;flex-direction:column;justify-content:center;padding:0 96px;box-sizing:border-box}
-  h1{font-size:56px;margin:0 0 16px} h1 span{color:#0E9F8E} p{color:#8d96a0;margin:0 0 12px}
-  pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:20px;font-size:17px;line-height:1.45;overflow:hidden;max-height:470px}
-  .k{color:#0E9F8E}`;
+  h1{font:500 64px/1.05 Outfit,system-ui,sans-serif;letter-spacing:-0.04em;margin:0 0 16px} p{color:#bdbdbd;margin:0 0 12px}
+  pre{background:#141414;border:1px solid #2e2e2e;border-radius:16px;padding:20px;font:17px/1.45 "JetBrains Mono",monospace;overflow:hidden;max-height:470px}
+  .k{color:#ffffff;font-family:"JetBrains Mono",monospace}`;
 
 const caption = (text) => `
   (() => { let c = document.getElementById("wt-caption");
     if (!c) { c = document.createElement("div"); c.id = "wt-caption";
       c.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:1100px;" +
-        "background:rgba(13,17,23,.88);color:#fff;font:600 24px/1.4 system-ui,sans-serif;padding:12px 22px;" +
-        "border-radius:10px;border:1px solid #0E9F8E;z-index:99;text-align:center";
+        "background:#0a0a0a;color:#f5f5f5;font:500 24px/1.4 system-ui,sans-serif;padding:12px 24px;" +
+        "border-radius:60px;border:1px solid #757575;z-index:99;text-align:center";
       document.body.appendChild(c); }
     c.textContent = ${JSON.stringify(text)}; })()`;
 
@@ -33,7 +36,7 @@ const page = await context.newPage();
 const say = async (text, ms) => { await page.evaluate(caption(text)); await page.waitForTimeout(ms); };
 const card = async (html) => page.setContent(`<style>${style}</style>${html}`);
 
-await card(`<div class="card"><h1>📞 <span>Caller</span></h1>
+await card(`<div class="card"><h1>Caller</h1>
   <p>Regression tests for voice agents with pre-recorded callers.</p><p>voice-agent-evals</p></div>`);
 await say("Voice agents regress quietly: a slower reply, a missed tool call, talking over the caller.", 6000);
 await say("Caller places the same call, the same way, every time, and checks what the agent did.", 6000);
@@ -66,7 +69,7 @@ await card(`<div class="card"><h1>Same scenario, real stacks</h1>
   <p><span class="k">--transport livekit</span> · joins a LiveKit room as a participant</p>
   <p><span class="k">--transport pipecat</span> · talks to a Pipecat websocket bot</p></div>`);
 await say("Point the same scenario at a LiveKit or Pipecat agent; nothing else changes.", 7000);
-await card(`<div class="card"><h1>📞 <span>Caller</span></h1><p>github.com/issamYahiaoui/voice-agent-evals</p></div>`);
+await card(`<div class="card"><h1>Caller</h1><p>github.com/issamYahiaoui/voice-agent-evals</p></div>`);
 await say("pip install, write a scenario, run caller. That's it.", 4000);
 
 await context.close();
