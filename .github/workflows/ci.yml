@@ -79,6 +79,23 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: livekit-report, path: out/livekit.html, if-no-files-found: ignore }
 
+  playground:
+    name: Playground in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          uv sync --locked --all-extras
+      - name: Build the site and drive the playground with Playwright
+        run: make playground-test
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

@@ -20,6 +20,7 @@
   pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
   a { color: var(--accent); } .meta { color: var(--muted); font-size: 14px; }
   ul { padding-left: 20px; }
+  .try { font-size: 18px; margin: 0 0 24px; } .try a { font-weight: 600; }
 </style>
 </head>
 <body>
@@ -27,9 +28,13 @@
   <header>
     <h1>📞 Caller</h1>
     <p class="pitch">Regression tests for voice agents with pre-recorded callers, so the same call is placed the same way every time.</p>
+    <p class="try"><a href="playground/">▶ Try it in your browser</a>: pick a recorded call, edit its assertions, see pass or fail. No install.</p>
   </header>
   <img src="demo.gif" alt="Terminal: caller run executes four scenarios on the loopback fake agent and prints per-turn latency, transcripts and tool calls; then pytest runs the same files." width="900">
   <p class="meta">Version {{VERSION}} · commit <code>{{COMMIT}}</code> · built {{DATE}}</p>
+
+  <h2>Playground</h2>
+  <p><a href="playground/">The playground</a> runs Caller's own Python code in your browser with Pyodide: choose one of four recorded scenarios, change what it must pass (said, tool called, reply latency, barge-in limit), and get the verdict and the HTML report with the call audio. The agent there is the scripted loopback fake; nothing you type leaves the page.</p>
 
   <h2>Walkthrough</h2>
   <video src="walkthrough.mp4" controls preload="metadata" poster="demo-still.png" width="900"></video>

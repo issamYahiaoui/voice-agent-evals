@@ -1,5 +1,5 @@
 # Everything a contributor or CI runs. `make help` lists targets.
-.PHONY: help dev install lint format typecheck test test-cov report stats stats-check bench demo walkthrough site fixtures clean
+.PHONY: help dev install lint format typecheck test test-cov report stats stats-check bench demo walkthrough site playground-test fixtures clean
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ walkthrough: ## regenerate docs/walkthrough.mp4 (needs playwright chromium and f
 
 site: report ## build the static site for Cloudflare into site/dist
 	uv run python scripts/build_site.py
+
+playground-test: site ## browser test of the playground in site/dist (needs playwright chromium)
+	node --test tests/playground/playground.test.mjs
 
 fixtures: ## regenerate caller audio fixtures (needs espeak-ng and ffmpeg)
 	./scripts/make_fixtures.sh

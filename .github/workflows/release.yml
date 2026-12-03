@@ -111,7 +111,10 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Smoke test
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: ./scripts/smoke_test.sh "${{ steps.deploy.outputs.url }}"
+        run: |
+          ./scripts/smoke_test.sh "${{ steps.deploy.outputs.url }}"
+          pnpm exec playwright install --with-deps chromium
+          PLAYGROUND_URL="${{ steps.deploy.outputs.url }}/playground/" node --test tests/playground/playground.test.mjs
       - name: Report a failed smoke test on the release
         if: failure() && needs.release.outputs.version != ''
         run: |

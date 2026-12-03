@@ -1,0 +1,226 @@
+// The playground page: presets, editor, and rendering of the result the worker returns.
+// Nothing typed is stored or sent anywhere; the scenario runs inside the worker.
+const RUN_TIMEOUT_MS = 30_000;
+const $ = (id) => document.getElementById(id);
+
+const state = { manifest: null, presets: [], current: null, worker: null, ready: false, booted: false, runId: 0, timer: 0 };
+
+function setStatus(text) {
+  $("status").textContent = text;
+}
+
+function showError(message) {
+  $("error").hidden = !message;
+  $("error").textContent = message || "";
+}
+
+function setRunnable(ready) {
+  state.ready = ready;
+  $("run").disabled = !ready;
+  $("run").textContent = ready ? "Run scenario" : "Loading…";
+}
+
+function startWorker() {
+  state.worker?.terminate();
+  setRunnable(false);
+  const worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
+  worker.onmessage = ({ data }) => onWorkerMessage(data);
+  worker.onerror = (event) => {
+    setStatus("Python could not start.");
+    showError(`The Python runtime failed to load: ${event.message || "unknown error"}. Reload the page to try again.`);
+  };
+  worker.postMessage({ type: "boot", manifest: state.manifest });
+  state.worker = worker;
+}
+
+function onWorkerMessage(data) {
+  if (data.type === "ready") {
+    setRunnable(true);
+    if (!state.booted) {
+      state.booted = true;
+      run();
+    }
+    return;
+  }
+  if (data.id !== undefined && data.id !== state.runId) return;
+  clearTimeout(state.timer);
+  if (data.type === "failed") {
+    setRunnable(!!data.id);
+    setStatus(data.id ? "The run failed." : "Python could not start.");
+    showError(data.id ? data.message : `The Python runtime failed to load: ${data.message}. Reload the page to try again.`);
+    return;
+  }
+  if (data.type === "result") {
+    setRunnable(true);
+    render(data.result);
+  }
+}
+
+function run() {
+  if (!state.ready) return;
+  state.runId += 1;
+  const id = state.runId;
+  setRunnable(false);
+  $("run").textContent = "Running…";
+  showError("");
+  setStatus("Placing the call on the loopback transport…");
+  state.worker.postMessage({ type: "run", id, yaml: $("yaml").value });
+  state.timer = setTimeout(() => {
+    if (id !== state.runId) return;
+    setStatus("Stopped.");
+    showError(`The scenario did not finish within ${RUN_TIMEOUT_MS / 1000} s, so it was stopped. Shorten the fake agent's lines or the number of turns, then run it again.`);
+    startWorker();
+  }, RUN_TIMEOUT_MS);
+}
+
+function cell(text, className) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (className) td.className = className;
+  td.dir = "auto";
+  return td;
+}
+
+const ms = (value) => (value === null || value === undefined ? "—" : `${Math.round(value)} ms`);
+
+function render(result) {
+  if (!result.ok) {
+    $("output").hidden = true;
+    $("listen-section").hidden = true;
+    setStatus("The scenario could not be loaded.");
+    showError(result.error);
+    return;
+  }
+  const failed = result.assertions.filter((a) => !a.passed).length;
+  const verdict = $("verdict");
+  verdict.className = `verdict ${result.passed ? "pass" : "fail"}`;
+  verdict.textContent = result.passed
+    ? `PASS · ${result.name} · all ${result.assertions.length} assertions hold`
+    : `FAIL · ${result.name} · ${failed} of ${result.assertions.length} assertions failed`;
+  setStatus(`A ${(result.call_ms / 1000).toFixed(1)} s call, evaluated in ${Math.round(result.wall_ms)} ms in your browser.`);
+
+  const list = $("assertions");
+  list.replaceChildren(
+    ...result.assertions.map((a) => {
+      const li = document.createElement("li");
+      li.className = a.passed ? "pass" : "fail";
+      const mark = document.createElement("span");
+      mark.className = "mark";
+      mark.textContent = a.passed ? "✓ pass" : "✗ fail";
+      const kind = document.createElement("span");
+      kind.className = "kind";
+      kind.textContent = `${a.turn} · ${a.kind}: `;
+      const message = document.createElement("span");
+      message.dir = "auto";
+      message.textContent = a.message;
+      li.append(mark, kind, message);
+      return li;
+    }),
+  );
+  if (!result.assertions.length) {
+    const li = document.createElement("li");
+    li.textContent = "No assertions: add some under a turn's expect list.";
+    list.replaceChildren(li);
+  }
+
+  $("turns").replaceChildren(
+    ...result.turns.map((t) => {
+      const tr = document.createElement("tr");
+      tr.append(
+        cell(t.turn),
+        cell(ms(t.latency_ms), "num"),
+        cell(t.said || "—"),
+        cell(t.tools.join(", ") || "—"),
+        cell(ms(t.stopped_in_ms), "num"),
+      );
+      return tr;
+    }),
+  );
+  $("terminal").textContent = result.terminal;
+  $("report").srcdoc = result.report_html;
+  $("output").hidden = false;
+  $("listen-section").hidden = false;
+}
+
+function selectPreset(preset) {
+  state.current = preset;
+  for (const button of $("presets").children) {
+    const selected = button.dataset.id === preset.id;
+    button.setAttribute("aria-checked", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  }
+  $("yaml").value = preset.yaml;
+}
+
+function renderPresets() {
+  const group = $("presets");
+  group.replaceChildren(
+    ...state.presets.map((preset) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "radio");
+      button.dataset.id = preset.id;
+      button.textContent = preset.title;
+      const small = document.createElement("small");
+      small.textContent = preset.summary;
+      button.append(small);
+      button.addEventListener("click", () => {
+        selectPreset(preset);
+        run();
+      });
+      return button;
+    }),
+  );
+  group.addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = state.presets.indexOf(state.current);
+    const next = state.presets[(index + step + state.presets.length) % state.presets.length];
+    selectPreset(next);
+    group.querySelector(`[data-id="${next.id}"]`).focus();
+    run();
+  });
+}
+
+function setupTheme() {
+  $("theme").addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme
+      ? root.dataset.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+  });
+}
+
+async function main() {
+  setupTheme();
+  try {
+    const response = await fetch(new URL("manifest.json", import.meta.url));
+    state.manifest = await response.json();
+    state.presets = await Promise.all(
+      state.manifest.presets.map(async (p) => ({
+        ...p,
+        yaml: await (await fetch(new URL(`presets/${p.file}`, import.meta.url))).text(),
+      })),
+    );
+  } catch (error) {
+    setStatus("The playground could not load its files.");
+    showError(String(error));
+    return;
+  }
+  $("version").textContent = `${state.manifest.version} (commit ${state.manifest.commit})`;
+  renderPresets();
+  selectPreset(state.presets[0]);
+  $("run").addEventListener("click", run);
+  $("reset").addEventListener("click", () => selectPreset(state.current));
+  $("yaml").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      run();
+    }
+  });
+  startWorker();
+}
+
+main();

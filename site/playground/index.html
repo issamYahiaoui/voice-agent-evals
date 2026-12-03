@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caller playground</title>
+<meta name="description" content="Run a Caller voice-agent scenario in your browser: pick a recorded call, edit its assertions and latency limits, and see pass or fail from the library's own code.">
+<link rel="icon" href="../logo-light.svg" type="image/svg+xml">
+<meta property="og:image" content="../social.png">
+<link rel="stylesheet" href="playground.css">
+<script type="module" src="playground.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="top">
+      <h1>📞 Caller playground</h1>
+      <button type="button" id="theme" class="ghost" aria-label="Switch between light and dark theme">◐ Theme</button>
+    </div>
+    <p class="pitch">Pick a recorded call, change what it must pass (what the agent says, which tools it calls, reply latency, barge-in), and run it. No install, no sign-up, no key.</p>
+    <p class="meta"><a href="../">← Caller home</a> · <a href="https://github.com/issamYahiaoui/voice-agent-evals">Source on GitHub</a> · version <span id="version">…</span></p>
+  </header>
+
+  <aside class="note" aria-label="What runs live">
+    <strong>What is live and what is recorded.</strong>
+    The call loop, timeline analysis, latency and barge-in measurement and every assertion are
+    Caller's own Python code, running in your browser with <a href="https://pyodide.org">Pyodide</a>.
+    The caller's voice is the recorded audio fixtures from the repository. The agent on the other
+    end is Caller's scripted fake agent (the <code>loopback</code> transport): it speaks in tones that
+    the fake speech-to-text decodes, and <code>said: { meaning: … }</code> is checked by the keyword
+    fake judge. No real voice agent, speech model or LLM is called, and nothing you type leaves this page.
+  </aside>
+
+  <section aria-labelledby="pick">
+    <h2 id="pick">1. Pick a scenario</h2>
+    <div id="presets" class="presets" role="radiogroup" aria-label="Scenario presets"></div>
+  </section>
+
+  <div class="grid">
+    <section aria-labelledby="edit" class="editor">
+      <h2 id="edit">2. Edit it</h2>
+      <label for="yaml" class="meta">Scenario YAML. Try <code>respond_within_ms: 900</code> or <code>stop_within_ms: 100</code>; the fake agent's script is under <code>fake_agent</code>.</label>
+      <textarea id="yaml" spellcheck="false" autocapitalize="off" autocomplete="off" dir="auto"></textarea>
+      <div class="actions">
+        <button type="button" id="run" disabled>Loading…</button>
+        <button type="button" id="reset" class="ghost">Reset preset</button>
+        <span class="meta" id="hint">Ctrl+Enter or ⌘+Enter runs it.</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="result-h" class="result">
+      <h2 id="result-h">3. Result</h2>
+      <p id="status" class="status" role="status" aria-live="polite">Loading Python in your browser (about 13 MB on the first visit)…</p>
+      <div id="error" class="error" role="alert" hidden></div>
+      <div id="output" hidden>
+        <p id="verdict" class="verdict"></p>
+        <h3>Assertions</h3>
+        <ul id="assertions" class="assertions"></ul>
+        <h3>Turns</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th scope="col">Turn</th><th scope="col">Reply latency</th><th scope="col">Agent said</th><th scope="col">Tools</th><th scope="col">Stopped in</th></tr></thead>
+            <tbody id="turns"></tbody>
+          </table>
+        </div>
+        <details>
+          <summary>Terminal report</summary>
+          <pre id="terminal"></pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <section aria-labelledby="listen" id="listen-section" hidden>
+    <h2 id="listen">4. Listen to the call</h2>
+    <p class="meta">The HTML report Caller writes for this run: both sides of the call on one timeline, with audio (caller left, agent right).</p>
+    <iframe id="report" title="Caller HTML report for this run" sandbox="allow-scripts"></iframe>
+  </section>
+</main>
+</body>
+</html>

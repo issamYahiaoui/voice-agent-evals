@@ -3,6 +3,8 @@
   <img src="assets/banner-dark.svg#gh-dark-mode-only" alt="Caller: regression tests for voice agents with pre-recorded callers" width="100%">
 </p>
 
+**[▶ Try it in your browser](https://voice-agent-evals.mr-issam-yahiaoui.workers.dev/playground/)**: pick a recorded call, change its assertions and latency limits, and see pass or fail from Caller's own code. No install, no key.
+
 # 📞 Caller
 
 Regression tests for voice agents with pre-recorded callers, so the same call is placed the same way every time.
@@ -43,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,210 lines of Python (+ 134 Jinja) | `scc src` |
-| Test code | 837 lines of Python | `scc tests` |
-| Tests | 78 (90.8% line coverage, suite runs in 63.2 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 2,334 lines of Python (+ 134 Jinja) | `scc src` |
+| Test code | 891 lines of Python | `scc tests` |
+| Tests | 85 (91.1% line coverage, suite runs in 68.2 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
 | Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -152,6 +154,16 @@ transcripts stay out of telemetry unless `CALLER_OTEL_CAPTURE_CONTENT=true`.
 
 <img src="assets/grafana-dashboard.png" alt="Grafana dashboard: assertion pass rate 98.2%, pass rate and p95 reply latency per scenario, pass rate by commit, and one failed respond_within_ms assertion." width="900">
 
+### Playground
+
+[The playground](https://voice-agent-evals.mr-issam-yahiaoui.workers.dev/playground/) runs
+this package in your browser with Pyodide. Pick one of four scenarios (order status, barge-in,
+Arabic caller, an agent that talks over the caller), edit the YAML, and it shows each
+assertion, per-turn latency and the HTML report with the call audio. The caller audio is the
+recorded fixtures; the agent is the scripted loopback fake, not a real voice agent, and
+nothing you type leaves the page. `make playground-test` builds the site and drives the page
+with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
+
 ## Design decisions and tradeoffs
 
 - **Recorded callers, not synthesised ones.** The caller audio is the same bytes on every run,
@@ -176,6 +188,9 @@ transcripts stay out of telemetry unless `CALLER_OTEL_CAPTURE_CONTENT=true`.
   once, which counters and histograms handle badly; the dashboard computes pass rate and p95
   latency from the evaluation events with LogQL.
   ([ADR 6](docs/adr/0006-telemetry-evaluation-events.md))
+- **The playground runs the real package, not a port of it.** The wheel runs under Pyodide in
+  a Web Worker; there is no server to run or abuse. The cost is a 13 MB first load and
+  loopback only. ([ADR 7](docs/adr/0007-browser-playground.md))
 
 ## Comparison
 
@@ -214,8 +229,9 @@ that gap closes upstream, contribute there instead.
 ## Deploy
 
 Each release regenerates the demo and walkthrough from [`demo/`](demo/), then deploys a static
-site (docs, demo, walkthrough, latest report) to Cloudflare Workers static assets with
-[`wrangler.jsonc`](wrangler.jsonc), and smoke-tests it. The deploy job is skipped with a notice
+site (docs, demo, walkthrough, latest report, playground) to Cloudflare Workers static assets
+with [`wrangler.jsonc`](wrangler.jsonc), and smoke-tests it, including a Playwright run of the
+live playground. The deploy job is skipped with a notice
 when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are not set. Set the repository
 variable `SITE_URL` to pin the URL the smoke test checks.
 
@@ -226,6 +242,7 @@ make install      # uv sync --all-extras --all-groups, pnpm install
 make lint typecheck test
 make bench stats  # benchmark, then regenerate the table above
 make demo walkthrough site
+make playground-test  # build the site, drive the playground in Chromium
 ```
 
 Conventional commits are enforced in CI. Merging to `main` cuts a release with
