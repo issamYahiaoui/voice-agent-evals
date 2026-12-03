@@ -231,9 +231,9 @@ make demo walkthrough site
 Conventional commits are enforced in CI. Merging to `main` cuts a release with
 semantic-release and updates [`CHANGELOG.md`](CHANGELOG.md); versions stay below 1.0.0.
 
-## Roadmap
+## Contributing
 
-v1 is in [`ROADMAP.md`](ROADMAP.md). What comes next, ranked, is in [`BACKLOG.md`](BACKLOG.md).
+Bug reports and ideas are welcome in [issues](https://github.com/issamYahiaoui/voice-agent-evals/issues). Changes per release are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 

@@ -20,4 +20,4 @@ The terminal report prints one block per scenario and one line per turn.
 
 Reports can be uploaded as CI artifacts and opened anywhere. Audio makes them large (about
 1 MB per 20 s of call), which is acceptable for tens of scenarios; a report for hundreds would
-need audio as separate files (`BACKLOG.md`).
+need audio as separate files.
