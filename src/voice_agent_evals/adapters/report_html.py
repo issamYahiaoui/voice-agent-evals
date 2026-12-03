@@ -73,10 +73,20 @@ def _timeline(result: ScenarioResult, width: float) -> tuple[list[Bar], list[Mar
     return bars, markers
 
 
+def _design_file(name: str) -> str:
+    return files("voice_agent_evals.adapters").joinpath("templates", name).read_text("utf-8")
+
+
 def _design_css() -> str:
     """The site's stylesheet, inlined so the report stays one file. Its fonts resolve next to
     the report when it is served from the site; anywhere else the system fonts take over."""
-    return files("voice_agent_evals.adapters").joinpath("templates", "ink.css").read_text("utf-8")
+    return _design_file("ink.css")
+
+
+def _design_js() -> str:
+    """The site's behaviour script (theme switch, copy, table sorting), inlined for the same
+    reason. Escaped so it cannot close its own <script> element."""
+    return _design_file("ink.js").replace("</", "<\\/")
 
 
 def _environment() -> Environment:
@@ -110,6 +120,7 @@ def render_report(
     return template.render(
         title=title,
         ink_css=_design_css(),
+        ink_js=_design_js(),
         scenarios=scenarios,
         passed=sum(r.passed for r in results),
         total=len(results),
