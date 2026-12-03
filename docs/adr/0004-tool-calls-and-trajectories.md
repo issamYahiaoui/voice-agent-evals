@@ -20,4 +20,4 @@ C1 (owned by `agent-trajectory-evals`) is the shared format for what an agent di
 ## Consequences
 
 Agents need an opt-in hook to be tested on tools; audio-only assertions work without it. A
-later adapter could read tool calls from OpenTelemetry spans instead (see `BACKLOG.md`).
+later adapter could read tool calls from OpenTelemetry spans instead.

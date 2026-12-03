@@ -15,7 +15,7 @@ Regression tests for voice agents with pre-recorded callers, so the same call is
   <img src="assets/demo.gif" alt="Terminal: caller run executes four scenarios on the loopback fake agent and prints, per turn, the reply latency, what the agent said and which tools it called; pytest then runs the same scenario files." width="900">
 </p>
 
-[Still image](assets/demo-still.png) · [Walkthrough video (1.5 min)](docs/walkthrough.mp4) · Live site: set by the deploy job on the first release (see [Deploy](#deploy))
+[Still image](assets/demo-still.png) · [Walkthrough video (1.5 min)](docs/walkthrough.mp4) · Live site: [voice-agent-evals.mr-issam-yahiaoui.workers.dev](https://voice-agent-evals.mr-issam-yahiaoui.workers.dev) (see [Deploy](#deploy))
 
 ## Quickstart
 
@@ -231,9 +231,9 @@ make demo walkthrough site
 Conventional commits are enforced in CI. Merging to `main` cuts a release with
 semantic-release and updates [`CHANGELOG.md`](CHANGELOG.md); versions stay below 1.0.0.
 
-## Roadmap
+## Contributing
 
-v1 is in [`ROADMAP.md`](ROADMAP.md). What comes next, ranked, is in [`BACKLOG.md`](BACKLOG.md).
+Bug reports and ideas are welcome in [issues](https://github.com/issamYahiaoui/voice-agent-evals/issues). Changes per release are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 

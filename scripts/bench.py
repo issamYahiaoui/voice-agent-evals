@@ -1,7 +1,7 @@
 """Benchmark: scenario run time, and the error of the caller's latency measurement against a
 fake agent whose reply delay is known.
 
-Rules (STANDARDS 4.13): warm-up runs, at least 30 measured runs, monotonic clock, fakes with a
+Rules: warm-up runs, at least 30 measured runs, monotonic clock, fakes with a
 known fixed delay, raw results committed as JSON. Writes bench/results.json.
 
     uv run python scripts/bench.py [--runs 30] [--skip-pipecat]

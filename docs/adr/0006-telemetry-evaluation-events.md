@@ -6,7 +6,7 @@ Date: 2026-12-02 · Status: accepted
 
 A report shows one run. Quality over time (did turn 2 get slower after this commit, which
 assertion started failing) needs every run's results in one place, beside the latency and cost
-the agent itself exports. STANDARDS 4.7 asks for `gen_ai.evaluation.result` events with the
+the agent itself exports. That takes `gen_ai.evaluation.result` events with the
 commit attached, a Grafana dashboard as code, and telemetry that stays off unless the `obs`
 profile is up.
 
