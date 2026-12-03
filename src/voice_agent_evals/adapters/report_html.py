@@ -9,6 +9,7 @@ import io
 import wave
 from collections.abc import Sequence
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, select_autoescape
@@ -72,6 +73,12 @@ def _timeline(result: ScenarioResult, width: float) -> tuple[list[Bar], list[Mar
     return bars, markers
 
 
+def _design_css() -> str:
+    """The site's stylesheet, inlined so the report stays one file. Its fonts resolve next to
+    the report when it is served from the site; anywhere else the system fonts take over."""
+    return files("voice_agent_evals.adapters").joinpath("templates", "ink.css").read_text("utf-8")
+
+
 def _environment() -> Environment:
     return Environment(
         loader=PackageLoader("voice_agent_evals.adapters", "templates"),
@@ -102,6 +109,7 @@ def render_report(
     template = _environment().get_template("report.html.j2")
     return template.render(
         title=title,
+        ink_css=_design_css(),
         scenarios=scenarios,
         passed=sum(r.passed for r in results),
         total=len(results),

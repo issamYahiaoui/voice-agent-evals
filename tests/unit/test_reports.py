@@ -23,11 +23,20 @@ async def test_html_report_embeds_audio_and_highlights_failures() -> None:
     html = render_report([passing, failing], commit="abc123")
     assert html.count("data:audio/wav;base64,") == 2
     assert "1 of 2" in html
-    assert 'class="badge fail"' in html
+    assert '<span class="state fail">FAIL</span>' in html
     assert '<li class="failed">' in html
     assert "abc123" in html
-    assert "<script" in html
-    assert "http" not in html.split("<script")[1].split("</script>")[0]
+    scripts = [part.split("</script>")[0] for part in html.split("<script")[1:]]
+    assert scripts
+    assert all("http" not in script for script in scripts)
+
+
+async def test_html_report_inlines_the_design_stylesheet_and_has_a_theme_switch() -> None:
+    html = render_report([await run_loopback(scenario("order_status"))])
+    assert "--page: #0a0a0a" in html
+    assert '<html lang="en">' in html  # dark unless the visitor switched
+    assert "data-theme-toggle" in html
+    assert "<link" not in html
 
 
 async def test_html_report_escapes_transcripts() -> None:
