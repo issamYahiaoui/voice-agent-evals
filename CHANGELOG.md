@@ -3,6 +3,13 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.3.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+### Features
+
+* **playground:** run a scenario from YAML text and return the result as JSON ([251e2ec](https://github.com/issamYahiaoui/voice-agent-evals/commit/251e2ec70477351880b6f16acdcdf0e4368ea1ce))
+* **site:** browser playground at /playground ([7f3cc71](https://github.com/issamYahiaoui/voice-agent-evals/commit/7f3cc71ef2ca8b0e49b9c55ee37840c9a35835df))
+
 ## [0.2.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 ### Features
