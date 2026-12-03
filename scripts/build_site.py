@@ -1,4 +1,5 @@
-"""Assemble the static site in site/dist: page, demo, walkthrough, latest report, playground."""
+"""Assemble the static site in site/dist: page, stylesheet and fonts, demo, walkthrough, latest
+report, playground."""
 
 from __future__ import annotations
 
@@ -19,6 +20,9 @@ COPY = {
     "docs/walkthrough.mp4": "walkthrough.mp4",
     "out/report.html": "report.html",
     "site/404.html": "404.html",
+    "site/ink.css": "ink.css",
+    "site/site.css": "site.css",
+    "site/theme.js": "theme.js",
 }
 
 PYODIDE_VERSION = "314.0.8"
@@ -104,6 +108,7 @@ def main() -> None:
                 f"missing {source}: run `make report` (and `make demo walkthrough`) first"
             )
         shutil.copy(path, DIST / target)
+    shutil.copytree(ROOT / "site" / "fonts", DIST / "fonts")
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     commit = subprocess.check_output(
         ["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True
