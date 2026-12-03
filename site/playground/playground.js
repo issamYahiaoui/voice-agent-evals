@@ -3,7 +3,7 @@
 const RUN_TIMEOUT_MS = 30_000;
 const $ = (id) => document.getElementById(id);
 
-const state = { manifest: null, presets: [], current: null, worker: null, ready: false, booted: false, runId: 0, timer: 0 };
+const state = { manifest: null, presets: [], current: null, worker: null, ready: false, booted: false, runId: 0, timer: 0, report: "" };
 
 function setStatus(text) {
   $("status").textContent = text;
@@ -93,7 +93,7 @@ function render(result) {
   }
   const failed = result.assertions.filter((a) => !a.passed).length;
   const verdict = $("verdict");
-  verdict.className = `verdict ${result.passed ? "pass" : "fail"}`;
+  verdict.className = `verdict state ${result.passed ? "ok" : "fail"}`;
   verdict.textContent = result.passed
     ? `PASS · ${result.name} · all ${result.assertions.length} assertions hold`
     : `FAIL · ${result.name} · ${failed} of ${result.assertions.length} assertions failed`;
@@ -105,8 +105,8 @@ function render(result) {
       const li = document.createElement("li");
       li.className = a.passed ? "pass" : "fail";
       const mark = document.createElement("span");
-      mark.className = "mark";
-      mark.textContent = a.passed ? "✓ pass" : "✗ fail";
+      mark.className = `state ${a.passed ? "ok" : "fail"}`;
+      mark.textContent = a.passed ? "pass" : "fail";
       const kind = document.createElement("span");
       kind.className = "kind";
       kind.textContent = `${a.turn} · ${a.kind}: `;
@@ -137,7 +137,8 @@ function render(result) {
     }),
   );
   $("terminal").textContent = result.terminal;
-  $("report").srcdoc = result.report_html;
+  state.report = result.report_html;
+  showReport();
   $("output").hidden = false;
   $("listen-section").hidden = false;
 }
@@ -158,6 +159,7 @@ function renderPresets() {
     ...state.presets.map((preset) => {
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "chip";
       button.setAttribute("role", "radio");
       button.dataset.id = preset.id;
       button.textContent = preset.title;
@@ -183,18 +185,15 @@ function renderPresets() {
   });
 }
 
-function setupTheme() {
-  $("theme").addEventListener("click", () => {
-    const root = document.documentElement;
-    const dark = root.dataset.theme
-      ? root.dataset.theme === "dark"
-      : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.dataset.theme = dark ? "light" : "dark";
-  });
+// The report runs in a sandboxed frame that cannot read this page's theme, so it is handed over.
+function showReport() {
+  if (!state.report) return;
+  const light = document.documentElement.dataset.theme === "light";
+  $("report").srcdoc = light ? state.report.replace("<html", '<html data-theme="light"') : state.report;
 }
 
 async function main() {
-  setupTheme();
+  document.addEventListener("themechange", showReport);
   try {
     const response = await fetch(new URL("manifest.json", import.meta.url));
     state.manifest = await response.json();

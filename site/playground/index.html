@@ -7,19 +7,28 @@
 <meta name="description" content="Run a Caller voice-agent scenario in your browser: pick a recorded call, edit its assertions and latency limits, and see pass or fail from the library's own code.">
 <link rel="icon" href="../logo-light.svg" type="image/svg+xml">
 <meta property="og:image" content="../social.png">
+<link rel="stylesheet" href="../ink.css">
 <link rel="stylesheet" href="playground.css">
+<script src="../theme.js"></script>
 <script type="module" src="playground.js"></script>
 </head>
 <body>
-<main>
-  <header>
-    <div class="top">
-      <h1>📞 Caller playground</h1>
-      <button type="button" id="theme" class="ghost" aria-label="Switch between light and dark theme">◐ Theme</button>
-    </div>
-    <p class="pitch">Pick a recorded call, change what it must pass (what the agent says, which tools it calls, reply latency, barge-in), and run it. No install, no sign-up, no key.</p>
-    <p class="meta"><a href="../">← Caller home</a> · <a href="https://github.com/issamYahiaoui/voice-agent-evals">Source on GitHub</a> · version <span id="version">…</span></p>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../">Caller</a>
+  <nav aria-label="Links">
+    <a href="https://github.com/issamYahiaoui/voice-agent-evals" data-keep>GitHub</a>
+    <a href="https://agent-stack.mr-issam-yahiaoui.workers.dev" data-keep>All projects</a>
+  </nav>
+  <button type="button" class="theme" data-theme-toggle>Light</button>
+</div></header>
+<main id="main" class="wrap">
+  <div class="intro">
+    <p class="eyebrow">Playground</p>
+    <h1>Caller playground</h1>
+    <p class="lead">Pick a recorded call, change what it must pass (what the agent says, which tools it calls, reply latency, barge-in), and run it. No install, no sign-up, no key.</p>
+    <p class="meta"><a href="../">Caller home</a> · version <span id="version">…</span></p>
+  </div>
 
   <aside class="note" aria-label="What runs live">
     <strong>What is live and what is recorded.</strong>
@@ -33,27 +42,27 @@
 
   <section aria-labelledby="pick">
     <h2 id="pick">1. Pick a scenario</h2>
-    <div id="presets" class="presets" role="radiogroup" aria-label="Scenario presets"></div>
+    <div id="presets" class="presets chips" role="radiogroup" aria-label="Scenario presets"></div>
   </section>
 
-  <div class="grid">
-    <section aria-labelledby="edit" class="editor">
+  <div class="play">
+    <section aria-labelledby="edit" class="stack">
       <h2 id="edit">2. Edit it</h2>
       <label for="yaml" class="meta">Scenario YAML. Try <code>respond_within_ms: 900</code> or <code>stop_within_ms: 100</code>; the fake agent's script is under <code>fake_agent</code>.</label>
-      <textarea id="yaml" spellcheck="false" autocapitalize="off" autocomplete="off" dir="auto"></textarea>
+      <textarea id="yaml" class="textarea" spellcheck="false" autocapitalize="off" autocomplete="off" dir="auto"></textarea>
       <div class="actions">
-        <button type="button" id="run" disabled>Loading…</button>
-        <button type="button" id="reset" class="ghost">Reset preset</button>
+        <button type="button" id="run" class="btn" disabled>Loading…</button>
+        <button type="button" id="reset" class="btn outline">Reset preset</button>
         <span class="meta" id="hint">Ctrl+Enter or ⌘+Enter runs it.</span>
       </div>
     </section>
 
-    <section aria-labelledby="result-h" class="result">
+    <section aria-labelledby="result-h" class="stack">
       <h2 id="result-h">3. Result</h2>
       <p id="status" class="status" role="status" aria-live="polite">Loading Python in your browser (about 13 MB on the first visit)…</p>
-      <div id="error" class="error" role="alert" hidden></div>
+      <div id="error" class="out error" role="alert" hidden></div>
       <div id="output" hidden>
-        <p id="verdict" class="verdict"></p>
+        <p id="verdict" class="verdict state"></p>
         <h3>Assertions</h3>
         <ul id="assertions" class="assertions"></ul>
         <h3>Turns</h3>
@@ -65,7 +74,7 @@
         </div>
         <details>
           <summary>Terminal report</summary>
-          <pre id="terminal"></pre>
+          <pre id="terminal" class="out"></pre>
         </details>
       </div>
     </section>

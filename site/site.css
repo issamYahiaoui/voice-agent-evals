@@ -1,0 +1,15 @@
+/* Caller's own rules on top of ink.css. Only its variables; no colours of our own. */
+.page { padding-block: var(--space-40) var(--space-60); }
+.page > section { margin-top: var(--space-60); }
+.page h2 { margin-bottom: var(--space-16); }
+.page p + p, .page p + pre, .page pre + p, .page ul + p { margin-top: var(--space-12); }
+.hero .lead { margin-top: var(--space-16); }
+.hero .acts { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-24); }
+.hero .meta { margin-top: var(--space-16); }
+.media { margin-top: var(--space-32); }
+.media img, .media video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); }
+.page pre { padding: var(--space-16); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); line-height: 1.6; }
+.page ul { margin: 0; padding-inline-start: 20px; color: var(--ink-secondary); }
+.page li + li { margin-top: var(--space-4); }
+.page > section > p { max-width: 72ch; color: var(--ink-secondary); }
+.missing { min-height: 50vh; display: grid; align-content: center; gap: var(--space-16); }

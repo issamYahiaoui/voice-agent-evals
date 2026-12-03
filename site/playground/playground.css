@@ -1,61 +1,37 @@
-:root {
-  --bg: #fff; --fg: #1b1f24; --muted: #5b636e; --line: #d8dde3; --card: #f6f8fa;
-  --accent: #0b7f72; --on-accent: #fff; --pass: #1a7f37; --fail: #cf222e; --fail-bg: #ffebe9; --pass-bg: #dafbe1;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d; --card: #161b22;
-    --accent: #2fc2b0; --on-accent: #0d1117; --pass: #3fb950; --fail: #ff7b72; --fail-bg: #3c1618; --pass-bg: #12301b;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d; --card: #161b22;
-  --accent: #2fc2b0; --on-accent: #0d1117; --pass: #3fb950; --fail: #ff7b72; --fail-bg: #3c1618; --pass-bg: #12301b;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
-header { border-top: 6px solid var(--accent); padding-top: 20px; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 32px; margin: 0; }
-h2 { font-size: 20px; margin: 28px 0 8px; }
-h3 { font-size: 16px; margin: 18px 0 6px; }
-.pitch { color: var(--muted); font-size: 18px; margin: 6px 0 4px; max-width: 70ch; }
-.meta { color: var(--muted); font-size: 14px; }
-a { color: var(--accent); }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
-.note { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; font-size: 15px; }
-button { font: inherit; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); padding: 8px 16px; cursor: pointer; min-height: 44px; }
-button:disabled { opacity: 0.6; cursor: progress; }
-button.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
-button:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.presets { display: flex; flex-wrap: wrap; gap: 8px; }
-.presets button { background: transparent; color: var(--fg); border-color: var(--line); text-align: left; }
-.presets button[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.presets small { display: block; color: var(--muted); font-size: 13px; }
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
-@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-textarea { width: 100%; min-height: 460px; resize: vertical; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
-.actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-.status { color: var(--muted); margin: 0 0 8px; }
-.error { background: var(--fail-bg); color: var(--fg); border: 1px solid var(--fail); border-radius: 8px; padding: 10px 14px; white-space: pre-wrap; font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; }
-.verdict { font-size: 18px; font-weight: 600; padding: 10px 14px; border-radius: 8px; margin: 0; }
-.verdict.pass { background: var(--pass-bg); color: var(--pass); }
-.verdict.fail { background: var(--fail-bg); color: var(--fail); }
-.assertions { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.assertions li { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 14px; overflow-wrap: anywhere; }
-.assertions li.fail { border-color: var(--fail); background: var(--fail-bg); }
-.assertions .mark { font-weight: 700; margin-right: 6px; }
-.assertions li.pass .mark { color: var(--pass); }
-.assertions li.fail .mark { color: var(--fail); }
-.assertions .kind { font-weight: 600; }
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
-td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 13px; }
-summary { cursor: pointer; margin-top: 16px; }
-iframe { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+/* The playground's own rules on top of ../ink.css. Only its variables; no colours of our own. */
+main { padding-block: var(--space-40) var(--space-60); }
+main h1 { font-size: clamp(34px, 4.4vw, 52px); }
+main h2 { font-size: 22px; margin: var(--space-40) 0 var(--space-12); }
+main h3 { font-size: 16px; margin: var(--space-16) 0 var(--space-8); }
+.intro .lead { margin-top: var(--space-16); }
+.intro .meta { margin-top: var(--space-12); }
+.note { margin-top: var(--space-24); max-width: 90ch; }
+.note strong { color: var(--ink); font-weight: 500; }
+
+/* Presets are radios that look like chips: a title and a one-line summary. */
+.presets .chip { border-color: var(--line-strong); display: inline-grid; gap: 4px; justify-items: start; padding: 10px 18px; line-height: 1.2; text-align: start; }
+.presets .chip small { color: var(--ink-meta); font-size: 12px; font-weight: 400; }
+.presets .chip[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.presets .chip[aria-checked="true"] small { color: inherit; }
+
+.play h2 { margin-bottom: 0; }
+.play .stack { grid-template-columns: minmax(0, 1fr); }
+.textarea { min-height: 460px; tab-size: 2; font-size: 13.5px; }
+.actions { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+.btn:disabled { cursor: progress; }
+.status { color: var(--ink-secondary); }
+.out { font-size: 13px; }
+
+/* Verdict and assertions: a state is a shape plus a word. */
+.verdict { font: 500 18px/1.3 var(--font-display); padding: var(--space-12) var(--space-16); border: 1px solid var(--line-strong); border-radius: var(--radius-tile); }
+.verdict.fail { border: 1px dashed var(--ink); }
+.assertions { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-8); }
+.assertions li { padding: var(--space-8) var(--space-12); border: 1px solid var(--line); border-radius: var(--radius-input); font-size: 14px; overflow-wrap: anywhere; color: var(--ink-secondary); }
+.assertions li.fail { border: 1px dashed var(--ink); color: var(--ink); background: var(--fill-2); }
+.assertions .state { margin-inline-end: var(--space-8); color: var(--ink); vertical-align: middle; }
+.assertions .kind { color: var(--ink); font-weight: 500; }
+td.num { white-space: nowrap; text-align: start; }
+summary { cursor: pointer; margin-top: var(--space-16); }
+details .out { margin-top: var(--space-8); }
+
+iframe { display: block; width: 100%; height: 640px; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--page); }
