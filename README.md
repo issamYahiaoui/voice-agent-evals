@@ -111,7 +111,7 @@ Assertions: `said` (text, regex, or meaning via a judge), `never_said` (per turn
 | Transport | How the caller connects | What your agent adds |
 |---|---|---|
 | `loopback` | In-process scripted fake agent (`fake_agent:` in the scenario) | Nothing; this is for CI and for testing Caller itself |
-| `livekit` | Joins a fresh room as participant `caller`, publishes the WAV as its microphone, subscribes to the agent | Tool calls as text streams on `caller.tool_calls` (5 lines, see [`examples/livekit_agent`](examples/livekit_agent/agent.py)) |
+| `livekit` | Joins a fresh room as participant `caller`, publishes the WAV as its microphone, subscribes to the agent | Tool calls as text streams on `caller.tool_calls` (5 lines, see [`examples/livekit_agent`](examples/livekit_agent/agent.py)), or nothing but an OTLP exporter with `--tool-calls otel` |
 | `pipecat` | Websocket client to `SingleClientWebsocketServerTransport` with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
 
 ```bash
@@ -131,6 +131,31 @@ async def test_order_status(caller):  # fixture from the pytest plugin
     assert result.passed, result.failures
     assert result.outcomes[1].latency_ms < 1200
 ```
+
+### Tool calls from OpenTelemetry spans
+
+An agent that already exports OpenTelemetry traces does not need the `caller.tool_calls` hook.
+With `--tool-calls otel` (or `CALLER_TOOL_CALLS=otel`, `--caller-tool-calls=otel` in pytest)
+the caller listens for OTLP/HTTP on `127.0.0.1:4319` and reads every span with
+`gen_ai.operation.name = execute_tool` (or named `execute_tool {tool}`) as a tool call, with
+`gen_ai.tool.name`, `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`. A trace
+belongs to a call when one of its spans carries the room name or room id as an attribute;
+LiveKit Agents stamps the room id on every span of a job.
+
+```bash
+# the agent: no hook, spans to the caller (LiveKit Agents reads the standard variable)
+CALLER_AGENT_TOOL_HOOK=off OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4319 \
+  uv run --group agent python examples/livekit_agent/agent.py start
+uv run caller run scenarios/livekit_order_status.call.yaml --transport livekit --tool-calls otel
+```
+
+A tool call is placed in a turn by the time its span started, so a batching exporter that
+delivers seconds later is fine; after the last turn the caller waits `CALLER_OTLP_GRACE_MS`
+(2 s) for late spans. The agent and the caller must share a clock (same host, or NTP).
+Arguments are only in spans when the agent records content: LiveKit Agents does by default
+(`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`); without them, `tool_called` can check
+the name only. Pipecat and loopback calls carry no room id, so this mode needs LiveKit for now.
+([ADR 10](docs/adr/0010-tool-calls-from-spans.md))
 
 `caller run --trajectories DIR` writes each call as a C1 trajectory for
 [`agent-trajectory-evals`](https://github.com/issamYahiaoui/agent-trajectory-evals).
@@ -178,8 +203,10 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   identical every run. ([ADR 3](docs/adr/0003-clock-and-timestamps.md))
 - **Timestamps were measured, not assumed.** The benchmark against a known reply delay caught
   a 38 ms bias in the first version of the Pipecat path; the fix is in ADR 3.
-- **Agents report tool calls.** Tool use cannot be heard, so agents opt in with a small JSON
-  message. ([ADR 4](docs/adr/0004-tool-calls-and-trajectories.md))
+- **Agents report tool calls, or their spans do.** Tool use cannot be heard, so agents opt in
+  with a small JSON message ([ADR 4](docs/adr/0004-tool-calls-and-trajectories.md)), or the
+  caller reads the `execute_tool` spans they already export, matched to the call by trace.
+  The cost of spans: a shared clock and a local port. ([ADR 10](docs/adr/0010-tool-calls-from-spans.md))
 - **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
 - **One HTML file per run** with the call audio embedded, so a CI artifact is enough to hear

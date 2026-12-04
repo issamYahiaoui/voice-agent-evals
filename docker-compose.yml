@@ -18,6 +18,9 @@ services:
       LIVEKIT_API_KEY: devkey
       LIVEKIT_API_SECRET: secret
       CALLER_AGENT_MODE: ${CALLER_AGENT_MODE:-scripted}
+      # CALLER_TOOL_CALLS=otel: the agent drops its tool-call hook and sends spans to the caller
+      CALLER_AGENT_TOOL_HOOK: ${CALLER_AGENT_TOOL_HOOK:-on}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${CALLER_AGENT_OTLP_ENDPOINT:-}
     depends_on: [livekit]
 
   pipecat-bot:
@@ -35,6 +38,7 @@ services:
       CALLER_OTEL: auto
       OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
       CALLER_COMMIT: ${CALLER_COMMIT:-}
+      CALLER_TOOL_CALLS: ${CALLER_TOOL_CALLS:-hook}
     command: ["run", "scenarios/livekit_order_status.call.yaml", "--transport", "livekit",
               "--report", "out/report.html"]
     volumes: ["./out:/app/out"]
