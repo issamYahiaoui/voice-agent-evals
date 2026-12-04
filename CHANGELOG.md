@@ -3,6 +3,17 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.6.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.5.0...v0.6.0) (2026-12-04)
+
+### Features
+
+* **examples:** sample LiveKit agent exports its spans and can drop the tool-call hook ([cf7905b](https://github.com/issamYahiaoui/voice-agent-evals/commit/cf7905b6243abe154273af80edfbe49d9d762913))
+* read tool calls from the agent's OpenTelemetry execute_tool spans ([36e3a07](https://github.com/issamYahiaoui/voice-agent-evals/commit/36e3a07c9bba64d057d6680f979a5a1426f6ed4b))
+
+### Bug Fixes
+
+* **site:** refresh the vendored design stylesheet; drop the local chip border it now covers ([2e7f2a7](https://github.com/issamYahiaoui/voice-agent-evals/commit/2e7f2a7138869c59965f171545f7a4c364c08c40))
+
 ## [0.5.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.4.0...v0.5.0) (2026-12-03)
 
 ### Features
