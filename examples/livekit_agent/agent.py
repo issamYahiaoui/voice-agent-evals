@@ -7,7 +7,10 @@ Two modes, chosen with CALLER_AGENT_MODE:
 - `pipeline`: a real STT, LLM and TTS AgentSession through LiveKit Inference, with a
   `lookup_order` tool. Needs LiveKit Cloud credentials; use it with `CALLER_STT=openai`.
 
-Both report tool calls to the caller as text streams on `caller.tool_calls`.
+Both report tool calls to the caller as text streams on `caller.tool_calls`. Set
+CALLER_AGENT_TOOL_HOOK=off to drop that hook and let the caller read the tool calls from the
+agent's OpenTelemetry spans instead (`caller run --tool-calls otel`). Spans are exported when
+OTEL_EXPORTER_OTLP_ENDPOINT is set, for example to http://localhost:4319, the caller's receiver.
 
     uv run --group agent python examples/livekit_agent/agent.py dev
 """
@@ -29,6 +32,7 @@ from livekit.agents import (
     RunContext,
     function_tool,
     inference,
+    telemetry,
 )
 
 from voice_agent_evals.adapters.agent_events import TOOL_CALL_TOPIC, ToolCallMessage
@@ -40,6 +44,7 @@ SCRIPT = Path(os.environ.get("CALLER_AGENT_SCRIPT", "scenarios/livekit_order_sta
 ORDERS = {"42": "ships today and arrives friday"}
 
 MAX_CALLS = 4
+TOOL_HOOK = os.environ.get("CALLER_AGENT_TOOL_HOOK", "on") != "off"
 
 
 def calls_load(server: AgentServer) -> float:
@@ -52,7 +57,35 @@ server = AgentServer(load_fnc=calls_load)
 
 
 async def report_tool_call(room: rtc.Room, message: ToolCallMessage) -> None:
-    await room.local_participant.send_text(message.model_dump_json(), topic=TOOL_CALL_TOPIC)
+    if TOOL_HOOK:
+        await room.local_participant.send_text(message.model_dump_json(), topic=TOOL_CALL_TOPIC)
+
+
+def export_traces(ctx: JobContext) -> None:
+    """Send this job's spans over OTLP/HTTP, as the LiveKit tracing docs show. Each job runs in
+    its own process, so the provider and its room-name attribute belong to this call only."""
+    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+    provider = TracerProvider()
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(), schedule_delay_millis=200))
+    telemetry.set_tracer_provider(provider, metadata={"gen_ai.conversation.id": ctx.room.name})
+
+    async def flush() -> None:
+        provider.force_flush()
+
+    ctx.add_shutdown_callback(flush)
+
+
+def trace_scripted_tool(name: str, arguments: dict[str, object]) -> None:
+    """The scripted agent has no LLM, so LiveKit never runs its tools. Open the same span a
+    real tool run opens, with LiveKit's tracer and attribute helper."""
+    with telemetry.tracer.start_as_current_span("function_tool") as span:
+        telemetry.gen_ai.set_tool_attributes(span, name=name, arguments=json.dumps(arguments))
+        telemetry.gen_ai.set_tool_result(span, result=None, is_error=False)
 
 
 async def run_scripted(ctx: JobContext) -> None:
@@ -90,6 +123,7 @@ async def run_scripted(ctx: JobContext) -> None:
             clip = core.render(t)
             await source.capture_frame(rtc.AudioFrame(clip.pcm, SAMPLE_RATE, 1, clip.sample_count))
             for call in core.take_tool_calls(t):
+                trace_scripted_tool(call.name, call.arguments)
                 await report_tool_call(
                     ctx.room, ToolCallMessage(name=call.name, arguments=call.arguments)
                 )
@@ -146,6 +180,7 @@ async def run_pipeline(ctx: JobContext) -> None:
 
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
+    export_traces(ctx)
     if os.environ.get("CALLER_AGENT_MODE", "scripted") == "pipeline":
         await run_pipeline(ctx)
     else:
