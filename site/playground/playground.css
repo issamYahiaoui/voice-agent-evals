@@ -3,7 +3,7 @@
 .note strong { color: var(--ink); font-weight: 500; }
 
 /* Presets are radios that look like chips: a title and a one-line summary. */
-.presets .chip { border-color: var(--line-strong); display: inline-grid; gap: var(--space-4); justify-items: start; padding: var(--space-12) var(--space-16); line-height: 1.2; text-align: start; }
+.presets .chip { display: inline-grid; gap: var(--space-4); justify-items: start; padding: var(--space-12) var(--space-16); line-height: 1.2; text-align: start; }
 .presets .chip small { color: var(--ink-meta); font-size: 12px; font-weight: 400; }
 .presets .chip[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .presets .chip[aria-checked="true"] small { color: inherit; }

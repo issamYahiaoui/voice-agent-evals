@@ -34,6 +34,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--transport", choices=["loopback", "livekit", "pipecat"], help="overrides CALLER_TRANSPORT"
     )
+    run.add_argument(
+        "--tool-calls",
+        choices=["hook", "otel"],
+        help="where tool calls come from: the agent's reports (hook) or its OpenTelemetry "
+        "execute_tool spans sent to the caller over OTLP/HTTP (otel). Overrides CALLER_TOOL_CALLS",
+    )
     run.add_argument("--report", type=Path, help="write a self-contained HTML report here")
     run.add_argument(
         "--trajectories", type=Path, help="write one C1 trajectory JSON per scenario here"
@@ -54,15 +60,18 @@ def _parser() -> argparse.ArgumentParser:
 async def _run(
     args: argparse.Namespace, settings: Settings, telemetry: Telemetry
 ) -> list[ScenarioResult]:
-    runner = build_runner(settings, args.transport)
+    runner = build_runner(settings, args.transport, args.tool_calls)
     results: list[ScenarioResult] = []
-    for root in args.paths:
-        for path in find_scenarios(root):
-            started = time.perf_counter()
-            result = await runner(load_scenario(path))
-            result = replace(result, wall_time_ms=1000 * (time.perf_counter() - started))
-            telemetry.record(result)
-            results.append(result)
+    try:
+        for root in args.paths:
+            for path in find_scenarios(root):
+                started = time.perf_counter()
+                result = await runner(load_scenario(path))
+                result = replace(result, wall_time_ms=1000 * (time.perf_counter() - started))
+                telemetry.record(result)
+                results.append(result)
+    finally:
+        await runner.aclose()
     return results
 
 

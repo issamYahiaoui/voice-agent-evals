@@ -73,8 +73,21 @@ jobs:
         run: |
           uv run pytest tests/integration/test_livekit_transport.py -m livekit -rs
           uv run caller run scenarios/livekit_order_status.call.yaml --transport livekit --report out/livekit.html
+      - name: Restart the agent without its tool-call hook, exporting spans to the caller
+        run: |
+          pkill -f examples/livekit_agent/agent.py || true
+          sleep 2
+          CALLER_AGENT_TOOL_HOOK=off OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4319 \
+            nohup uv run python examples/livekit_agent/agent.py start > agent-otel.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "registered worker" agent-otel.log && break; sleep 1; done
+          cat agent-otel.log
+      - name: Run the scenario with tool calls read from spans
+        env: { CALLER_AGENT_TOOL_HOOK: "off" }
+        run: |
+          uv run pytest tests/integration/test_livekit_transport.py -m livekit -rs
+          uv run caller run scenarios/livekit_order_status.call.yaml --transport livekit --tool-calls otel
       - if: always()
-        run: cat agent.log; docker logs livekit | tail -50
+        run: cat agent.log; cat agent-otel.log || true; docker logs livekit | tail -50
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: livekit-report, path: out/livekit.html, if-no-files-found: ignore }

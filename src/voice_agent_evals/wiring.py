@@ -15,7 +15,7 @@ from voice_agent_evals.adapters.tone_speech import ToneSpeechToText
 from voice_agent_evals.application.ports import Judge, SpeechToText, Transport
 from voice_agent_evals.application.run_scenario import RunScenario
 from voice_agent_evals.application.telemetry import NoTelemetry, Telemetry
-from voice_agent_evals.config import Settings, TransportName
+from voice_agent_evals.config import Settings, ToolCallsFrom, TransportName
 
 
 class ConfigError(ValueError):
@@ -47,6 +47,22 @@ def build_transport(settings: Settings, name: TransportName | None = None) -> Tr
             return PipecatTransport(settings.pipecat_url)
 
 
+def build_span_tool_calls(settings: Settings, inner: Transport) -> Transport:
+    try:
+        from voice_agent_evals.adapters.otlp_receiver import OtlpReceiver
+    except ImportError as error:
+        raise ConfigError(
+            "tool calls from spans need the otel extra: pip install 'voice-agent-evals[otel]'"
+        ) from error
+    from voice_agent_evals.application.span_tool_calls import SpanToolCalls
+
+    try:
+        receiver = OtlpReceiver(settings.otlp_receiver)
+    except ValueError as error:
+        raise ConfigError(f"CALLER_OTLP_RECEIVER: {error}") from error
+    return SpanToolCalls(inner, receiver, grace_ms=settings.otlp_grace_ms)
+
+
 def build_stt(settings: Settings) -> SpeechToText:
     if settings.stt == "openai":
         return OpenAICompatibleSpeechToText(
@@ -63,10 +79,15 @@ def build_judge(settings: Settings) -> Judge:
     return KeywordJudge()
 
 
-def build_runner(settings: Settings, transport: TransportName | None = None) -> RunScenario:
-    return RunScenario(
-        build_transport(settings, transport), build_stt(settings), build_judge(settings)
-    )
+def build_runner(
+    settings: Settings,
+    transport: TransportName | None = None,
+    tool_calls: ToolCallsFrom | None = None,
+) -> RunScenario:
+    built = build_transport(settings, transport)
+    if (tool_calls or settings.tool_calls) == "otel":
+        built = build_span_tool_calls(settings, built)
+    return RunScenario(built, build_stt(settings), build_judge(settings))
 
 
 def collector_reachable(endpoint: str, timeout_s: float = 0.3) -> bool:

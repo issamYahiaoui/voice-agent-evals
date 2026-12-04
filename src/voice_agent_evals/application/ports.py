@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from voice_agent_evals.domain.audio import AudioClip
 from voice_agent_evals.domain.call import TimedFrame, ToolCall
 from voice_agent_evals.domain.scenario import Scenario
+from voice_agent_evals.domain.spans import Span
 
 
 class Clock(ABC):
@@ -35,6 +37,14 @@ class CallSession(ABC):
     def drain_tool_calls(self) -> list[ToolCall]:
         """Tool calls the agent reported since the last call, stamped on arrival."""
 
+    def call_ids(self) -> frozenset[str]:
+        """Ids the agent's telemetry can name this call by (room name, room id). None by
+        default; a transport that has them lets tool calls be read from spans."""
+        return frozenset()
+
+    async def settle(self) -> None:  # noqa: B027  # optional hook, a no-op by default
+        """Wait for anything the agent reports after the call's last word. Nothing by default."""
+
     @abstractmethod
     async def close(self) -> None: ...
 
@@ -50,6 +60,22 @@ class Transport(ABC):
 
     @abstractmethod
     async def connect(self, scenario: Scenario, clock: Clock) -> CallSession: ...
+
+    async def aclose(self) -> None:  # noqa: B027  # optional hook, a no-op by default
+        """Release anything kept between calls. Nothing by default."""
+
+
+class SpanSource(ABC):
+    """Spans the agent under test exported, as they arrive."""
+
+    @abstractmethod
+    def spans(self) -> Sequence[Span]: ...
+
+    @abstractmethod
+    async def start(self) -> None: ...
+
+    @abstractmethod
+    async def stop(self) -> None: ...
 
 
 class SpeechToText(ABC):
