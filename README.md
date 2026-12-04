@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,355 lines of Python (+ 142 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
-| Test code | 952 lines of Python | `scc tests` |
-| Tests | 91 (91.2% line coverage, suite runs in 67.9 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 2,808 lines of Python (+ 143 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
+| Test code | 1,283 lines of Python | `scc tests` |
+| Tests | 120 (91.3% line coverage, suite runs in 73.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
 | Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
