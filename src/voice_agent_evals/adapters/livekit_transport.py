@@ -3,7 +3,7 @@ recorded audio as its microphone, and subscribes to the agent's audio.
 
 A fresh room per call; the agent is dispatched to it by the LiveKit server (automatic dispatch,
 or explicit dispatch when `agent_name` is set). Tool calls arrive as text streams on
-`caller.tool_calls`. Needs the `livekit` extra.
+`caller.tool_calls`, or from the agent's spans, which name the room. Needs the `livekit` extra.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ class _LiveKitSession(CallSession):
         self._audio: list[TimedFrame] = []
         self._tools: list[ToolCall] = []
         self._tasks: set[asyncio.Task[None]] = set()
+        self._ids: frozenset[str] = frozenset()
         self.agent_ready = asyncio.Event()
         room.on("track_subscribed", self._on_track)  # pyright: ignore[reportUnknownMemberType]  # untyped callback
         room.register_text_stream_handler(TOOL_CALL_TOPIC, self._on_text)
@@ -91,6 +92,14 @@ class _LiveKitSession(CallSession):
     def drain_tool_calls(self) -> list[ToolCall]:
         calls, self._tools = self._tools, []
         return calls
+
+    def call_ids(self) -> frozenset[str]:
+        return self._ids
+
+    async def learn_room_id(self) -> None:
+        """LiveKit Agents stamps the room id on every span of a job; add it once known."""
+        sid = await self._room.sid
+        self._ids = frozenset({self._room.name, sid} - {""})
 
     async def close(self) -> None:
         name = self._room.name
@@ -150,6 +159,7 @@ class LiveKitTransport(Transport):
             options = rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
             await room.local_participant.publish_track(track, options)
             await asyncio.wait_for(session.agent_ready.wait(), self._timeout)
+            await asyncio.wait_for(session.learn_room_id(), self._timeout)
         except (TimeoutError, rtc.ConnectError) as error:
             await session.close()
             raise TransportError(

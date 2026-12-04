@@ -8,6 +8,7 @@ from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 TransportName = Literal["loopback", "livekit", "pipecat"]
+ToolCallsFrom = Literal["hook", "otel"]
 
 
 class Settings(BaseSettings):
@@ -38,6 +39,12 @@ class Settings(BaseSettings):
     pipecat_url: str = "ws://localhost:8765"
 
     report_path: str | None = None
+
+    # Where tool calls come from: "hook" (the agent reports them on `caller.tool_calls`) or
+    # "otel" (its `execute_tool` spans, exported over OTLP/HTTP to the caller's receiver).
+    tool_calls: ToolCallsFrom = "hook"
+    otlp_receiver: str = "127.0.0.1:4319"
+    otlp_grace_ms: float = Field(default=2000.0, ge=0, le=60_000)
 
     # Telemetry: off by default. "auto" sends only when the OTLP endpoint answers, which is
     # what `docker compose --profile obs up` provides.

@@ -103,6 +103,8 @@ class _Call:
                 since_ms=windows[-1].speech_end_ms, next_turn=self._turn(index + 1)
             )
         await self._idle(self.timing.merge_gap_ms)
+        await self.session.settle()
+        self.listener.tool_calls.extend(self.session.drain_tool_calls())
         return CallLog(
             turns=tuple(windows),
             caller_frames=tuple(self.caller_frames),

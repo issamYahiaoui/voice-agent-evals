@@ -47,6 +47,7 @@ class ScenarioResult:
 
 class RunScenario:
     def __init__(self, transport: Transport, stt: SpeechToText, judge: Judge) -> None:
+        self._transport = transport
         self._place_call = PlaceCall(transport)
         self._stt = stt
         self._judge = judge
@@ -60,6 +61,10 @@ class RunScenario:
                 outcome.transcript = await self._stt.transcribe(speech, scenario.language)
         assertions = await self._evaluate(scenario, outcomes)
         return ScenarioResult(scenario, log, tuple(outcomes), tuple(assertions))
+
+    async def aclose(self) -> None:
+        """Release what the transport keeps between calls (for example a span receiver)."""
+        await self._transport.aclose()
 
     async def _evaluate(
         self, scenario: Scenario, outcomes: list[TurnOutcome]
