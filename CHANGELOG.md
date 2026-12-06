@@ -3,6 +3,12 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.6.1](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.6.0...v0.6.1) (2026-12-06)
+
+### Bug Fixes
+
+* take the shared stylesheet with the violet accent ([0c4b1a9](https://github.com/issamYahiaoui/voice-agent-evals/commit/0c4b1a9d553fb972b3d003dad5ba819153cf864f))
+
 ## [0.6.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.5.0...v0.6.0) (2026-12-04)
 
 ### Features

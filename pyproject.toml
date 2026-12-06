@@ -1,6 +1,6 @@
 [project]
 name = "voice-agent-evals"
-version = "0.6.0"
+version = "0.6.1"
 description = "Regression tests for voice agents with pre-recorded callers, so the same call is placed the same way every time."
 readme = "README.md"
 license = "MIT"
