@@ -1,6 +1,6 @@
 # 8. Black and white pages from one stylesheet
 
-Date: 2026-12-03 · Status: accepted; the theme switch and storage key are updated by ADR 9
+Date: 2026-12-03 · Status: accepted, amended 2026-12-06; the theme switch and storage key are updated by ADR 9
 
 ## Context
 
@@ -33,3 +33,9 @@ colour-blind readers and in greyscale prints and screenshots.
 
 The report grows by about 10 kB of CSS. The terminal demo and walkthrough video are recorded
 with the same greyscale palette so the site reads as one piece.
+
+## Amended 2026-12-06
+
+The shared stylesheet now has one violet accent (`--accent`, `--accent-hover`, `--on-accent`), used
+only on the primary button, the current nav item and the focus ring. Pass and fail stay a shape plus a word
+in greys, and the colour test allows the accent's four values and nothing else with a hue.

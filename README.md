@@ -218,8 +218,8 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
 - **The playground runs the real package, not a port of it.** The wheel runs under Pyodide in
   a Web Worker; there is no server to run or abuse. The cost is a 13 MB first load and
   loopback only. ([ADR 7](docs/adr/0007-browser-playground.md))
-- **Black and white, states as shapes and words.** The site, playground and report share one
-  stylesheet with only neutral greys, so pass and fail never depend on telling green from red.
+- **Black and white with one accent, states as shapes and words.** The site, playground and report
+  share one stylesheet with neutral greys and one violet accent on the primary button, the current nav item and the focus ring, so pass and fail never depend on telling green from red.
   ([ADR 8](docs/adr/0008-black-and-white-pages.md))
 
 ## Comparison
