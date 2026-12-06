@@ -45,7 +45,7 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,808 lines of Python (+ 143 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
+| Library code | 2,808 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
 | Test code | 1,288 lines of Python | `scc tests` |
 | Tests | 120 (91.3% line coverage, suite runs in 73.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
