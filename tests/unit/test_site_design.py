@@ -22,6 +22,10 @@ def _styles() -> list[Path]:
     ]
 
 
+# The one accent the shared design system allows; every other colour stays grey.
+ACCENT = {"a78bfa", "c4b5fd", "6d28d9", "5b21b6"}
+
+
 def _is_grey(hex_value: str) -> bool:
     if len(hex_value) == 3:
         hex_value = "".join(c * 2 for c in hex_value)
@@ -43,7 +47,11 @@ def test_the_fonts_and_their_licence_are_served_by_the_site() -> None:
 def test_no_colour_with_a_hue_is_left_in_any_stylesheet() -> None:
     for path in _styles():
         text = path.read_text(encoding="utf-8")
-        hued = [m.group(0) for m in HEX.finditer(text) if not _is_grey(m.group(1))]
+        hued = [
+            m.group(0)
+            for m in HEX.finditer(text)
+            if not _is_grey(m.group(1)) and m.group(1).lower() not in ACCENT
+        ]
         assert not hued, f"{path.relative_to(ROOT)} has colours with a hue: {hued}"
         assert not FUNCTIONAL.search(text), f"{path.relative_to(ROOT)} uses rgb()/hsl() colours"
 

@@ -2,7 +2,7 @@
   "coverage_percent": 91.3,
   "runtime_dependencies": 5,
   "source_lines": {
-    "CSS": 143,
+    "CSS": 144,
     "JavaScript": 153,
     "Jinja": 161,
     "Python": 2808
@@ -10,7 +10,7 @@
   "suite_seconds": 73.7,
   "test_lines": {
     "JavaScript": 107,
-    "Python": 1283
+    "Python": 1288
   },
   "tests": 120
 }
