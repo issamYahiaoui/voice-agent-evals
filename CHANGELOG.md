@@ -3,6 +3,12 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.7.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.6.1...v0.7.0) (2026-12-07)
+
+### Features
+
+* silence turns and a no-input prompt in the scripted agent ([61fd9a5](https://github.com/issamYahiaoui/voice-agent-evals/commit/61fd9a5db2d1a15dc3130d15a3c2725182803a0d))
+
 ## [0.6.1](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.6.0...v0.6.1) (2026-12-06)
 
 ### Bug Fixes
