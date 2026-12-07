@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,808 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
-| Test code | 1,288 lines of Python | `scc tests` |
-| Tests | 120 (91.3% line coverage, suite runs in 73.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 2,899 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
+| Test code | 1,384 lines of Python | `scc tests` |
+| Tests | 135 (91.5% line coverage, suite runs in 73.4 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
 | Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -76,7 +76,8 @@ flowchart LR
    must happen after it. Nothing is synthesised at test time.
 2. The synthetic caller joins the call through a transport and plays each turn in 20 ms frames
    at real pace. It waits for the agent to finish, pauses and speaks, or, for a barge-in turn,
-   cuts in once the agent has been talking for `after_ms`.
+   cuts in once the agent has been talking for `after_ms`. A silence turn sends nothing and
+   listens for up to `silence_ms`, to check what the agent does when nobody answers.
 3. Everything both sides send is stamped on one clock. After the call, the timeline gives each
    turn's reply latency (end of caller speech to first agent audio) and, for barge-in turns,
    how long the agent took to stop.
@@ -100,11 +101,33 @@ turns:
     barge_in: { after_ms: 1200, stop_within_ms: 400 }
     expect:
       - said: new address
+  - silence_ms: 8000                                 # the caller says nothing
+    expect:
+      - said: still there
+      - respond_within_ms: 7000
 ```
 
 Assertions: `said` (text, regex, or meaning via a judge), `never_said` (per turn, or
 `never_say` for the whole call), `tool_called` with an argument subset, `tool_not_called`,
 `respond_within_ms`, and `barge_in`.
+
+### Silence and no-input turns
+
+A turn with `silence_ms` instead of `audio` is a caller who does not answer. The silence starts
+where the agent last stopped talking, the caller listens for up to `silence_ms`, and whatever
+the agent says in that time is the turn's reply, checked with the same assertions.
+`respond_within_ms` on a silence turn measures how long the agent let the line stay quiet
+before speaking. If the agent says nothing within `silence_ms`, the turn has no reply, so `said`
+and `respond_within_ms` fail. Set `silence_ms` above your agent's own no-input timeout.
+([ADR 11](docs/adr/0011-silence-turns.md))
+
+The scripted fake agent can re-prompt too, which is how
+[`scenarios/no_input.call.yaml`](scenarios/no_input.call.yaml) runs in CI:
+
+```yaml
+fake_agent:
+  no_input: { after_ms: 6000, say: are you still there? }
+```
 
 ### Pointing it at your agent
 

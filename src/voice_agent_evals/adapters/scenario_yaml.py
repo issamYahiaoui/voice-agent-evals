@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from voice_agent_evals.adapters.wav import read_wav
 from voice_agent_evals.domain import scenario as d
+from voice_agent_evals.domain.audio import SAMPLE_RATE, AudioClip
 
 
 class _Model(BaseModel):
@@ -79,10 +80,19 @@ class BargeInSpec(_Model):
 
 
 class TurnSpec(_Model):
-    audio: str
+    audio: str | None = None
+    silence_ms: float | None = Field(default=None, gt=0)
     transcript: str = ""
     barge_in: BargeInSpec | None = None
     expect: list[ExpectationSpec] = Field(default_factory=list[ExpectationSpec])
+
+    @model_validator(mode="after")
+    def _audio_or_silence(self) -> TurnSpec:
+        if (self.audio is None) == (self.silence_ms is None):
+            raise ValueError("give exactly one of audio, silence_ms")
+        if self.silence_ms is not None and self.barge_in is not None:
+            raise ValueError("a silence_ms turn cannot barge in")
+        return self
 
 
 class ReplySpec(_Model):
@@ -92,10 +102,16 @@ class ReplySpec(_Model):
     stops_on_barge_in: bool = True
 
 
+class NoInputSpec(_Model):
+    say: str = Field(min_length=1)
+    after_ms: float = Field(default=8000.0, gt=0)
+
+
 class FakeAgentSpec(_Model):
     greeting: str | None = None
     replies: list[ReplySpec] = Field(default_factory=list[ReplySpec])
     stop_after_ms: float = Field(default=120.0, ge=0)
+    no_input: NoInputSpec | None = None
 
 
 class TimingSpec(_Model):
@@ -163,10 +179,20 @@ def _script(spec: FakeAgentSpec) -> d.AgentScript:
         )
         for r in spec.replies
     )
-    return d.AgentScript(spec.greeting, replies, spec.stop_after_ms)
+    no_input = d.NoInputPrompt(spec.no_input.say, spec.no_input.after_ms) if spec.no_input else None
+    return d.AgentScript(spec.greeting, replies, spec.stop_after_ms, no_input)
 
 
 def _turn(spec: TurnSpec, base: Path) -> d.CallerTurn:
+    expectations = tuple(_expectation(e) for e in spec.expect)
+    if spec.audio is None:
+        return d.CallerTurn(
+            audio=AudioClip(b"", SAMPLE_RATE),
+            audio_path="",
+            transcript=spec.transcript,
+            expectations=expectations,
+            silence_ms=spec.silence_ms,
+        )
     path = (base / spec.audio).resolve()
     if not path.is_file():
         raise ScenarioFileError(f"audio fixture not found: {path}")
@@ -175,7 +201,7 @@ def _turn(spec: TurnSpec, base: Path) -> d.CallerTurn:
         audio=read_wav(path),
         audio_path=str(path),
         transcript=spec.transcript,
-        expectations=tuple(_expectation(e) for e in spec.expect),
+        expectations=expectations,
         barge_in=d.BargeIn(barge.after_ms, barge.stop_within_ms) if barge else None,
     )
 

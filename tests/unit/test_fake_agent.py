@@ -1,7 +1,7 @@
 from tests.helpers import tone
 from voice_agent_evals.adapters.fake_agent import ENDPOINT_SILENCE_MS, ScriptedAgentCore
 from voice_agent_evals.domain.audio import AudioClip
-from voice_agent_evals.domain.scenario import AgentScript, ScriptedReply
+from voice_agent_evals.domain.scenario import AgentScript, NoInputPrompt, ScriptedReply
 
 SCRIPT = AgentScript(
     greeting=None,
@@ -46,3 +46,42 @@ def test_greeting_plays_first() -> None:
     core = ScriptedAgentCore(AgentScript(greeting="hi"))
     core.start(0)
     assert core.render(200).is_speech()
+
+
+PROMPTING = AgentScript(no_input=NoInputPrompt("are you still there?", after_ms=1000))
+
+
+def test_prompts_again_after_no_input() -> None:
+    core = ScriptedAgentCore(PROMPTING)
+    core.start(0)
+    feed(core, 0, AudioClip.silence(980))
+    assert core.utterances == []
+    feed(core, 980, AudioClip.silence(20))
+    assert [u.start_ms for u in core.utterances] == [1000]
+
+
+def test_prompts_again_each_time_the_silence_lasts() -> None:
+    core = ScriptedAgentCore(PROMPTING)
+    core.start(0)
+    feed(core, 0, AudioClip.silence(6000))
+    first_end = core.utterances[0].end_ms
+    assert len(core.utterances) == 2
+    assert core.utterances[1].start_ms >= first_end + 1000
+
+
+def test_no_input_counts_from_the_end_of_caller_speech() -> None:
+    core = ScriptedAgentCore(PROMPTING)
+    core.start(0)
+    end = feed(core, 0, AudioClip.silence(800).concat(tone(400)))
+    assert end == 1200
+    feed(core, end, AudioClip.silence(980))
+    assert core.utterances == []
+    feed(core, end + 980, AudioClip.silence(20))
+    assert [u.start_ms for u in core.utterances] == [2200]
+
+
+def test_never_prompts_without_a_no_input_script() -> None:
+    core = ScriptedAgentCore(AgentScript())
+    core.start(0)
+    feed(core, 0, AudioClip.silence(20_000))
+    assert core.utterances == []

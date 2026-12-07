@@ -4,7 +4,8 @@ The loop works in 20 ms ticks. Every tick it sends exactly one caller frame (spe
 waits for the tick to end on the transport's clock, and drains whatever the agent sent. Turn
 boundaries are decided from what has been heard so far, the same way a person would: wait for
 the agent to finish, pause, speak; or, for a barge-in turn, speak once the agent has been
-talking for a while.
+talking for a while. A silence turn sends nothing: the caller keeps quiet and listens for up to
+`silence_ms` after the agent last spoke, to see whether the agent prompts again.
 """
 
 from __future__ import annotations
@@ -96,12 +97,17 @@ class _Call:
             await self._listen_for_reply(since_ms=start, next_turn=self._turn(0))
         windows: list[TurnWindow] = []
         for index, turn in enumerate(self.scenario.turns):
+            next_turn = self._turn(index + 1)
+            if turn.silence_ms is not None:
+                windows.append(self._stay_silent(index))
+                await self._listen_for_reply(
+                    windows[-1].speech_end_ms, next_turn, wait_ms=turn.silence_ms
+                )
+                continue
             if turn.barge_in is None:
                 await self._idle(self.timing.pause_before_ms)
             windows.append(await self._speak(index, turn))
-            await self._listen_for_reply(
-                since_ms=windows[-1].speech_end_ms, next_turn=self._turn(index + 1)
-            )
+            await self._listen_for_reply(windows[-1].speech_end_ms, next_turn)
         await self._idle(self.timing.merge_gap_ms)
         await self.session.settle()
         self.listener.tool_calls.extend(self.session.drain_tool_calls())
@@ -151,9 +157,29 @@ class _Call:
             barge_in=turn.barge_in is not None,
         )
 
-    async def _listen_for_reply(self, since_ms: float, next_turn: CallerTurn | None) -> None:
-        """Listen until the agent has replied and gone quiet, or until it is time to cut in."""
-        deadline = since_ms + self.timing.response_timeout_ms
+    def _stay_silent(self, index: int) -> TurnWindow:
+        """A no-input turn. The floor passed to the caller when the agent last went quiet, or now
+        if the agent has not spoken; silence and response latency count from there."""
+        now = self.tick_ms
+        last = self.listener.last_speech_ms
+        floor = last if last is not None and last <= now else now
+        return TurnWindow(
+            index=index,
+            start_ms=floor,
+            speech_start_ms=floor,
+            speech_end_ms=floor,
+            end_ms=floor,
+            silent=True,
+        )
+
+    async def _listen_for_reply(
+        self, since_ms: float, next_turn: CallerTurn | None, wait_ms: float | None = None
+    ) -> None:
+        """Listen until the agent has replied and gone quiet, or until it is time to cut in.
+
+        If no reply has started `wait_ms` after `since_ms` (the response timeout by default),
+        the turn has no reply."""
+        deadline = since_ms + (self.timing.response_timeout_ms if wait_ms is None else wait_ms)
         cut_in_after = next_turn.barge_in.after_ms if next_turn and next_turn.barge_in else None
         while True:
             now = self.tick_ms

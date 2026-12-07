@@ -57,3 +57,13 @@ def test_tool_calls_land_in_the_turn_they_happened_in() -> None:
     outcomes = analyse(log(turns, "." * 20, 400, calls), 100)
     assert [c.name for c in outcomes[1].tool_calls] == ["a"]
     assert [c.name for c in outcomes[2].tool_calls] == ["b"]
+
+
+def test_silent_turn_latency_counts_from_where_the_agent_went_quiet() -> None:
+    # the caller placed the floor at 80 ms; the agent's audio ended at 60 ms
+    turn = TurnWindow(0, 80, 80, 80, 80, silent=True)
+    agent = "###" + "." * 20 + "##"
+    outcomes = analyse(log([turn], agent, 600), merge_gap_ms=100)
+    assert outcomes[1].caller is not None
+    assert outcomes[1].caller.speech_end_ms == 60
+    assert outcomes[1].latency_ms == 400.0

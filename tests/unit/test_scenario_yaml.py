@@ -7,7 +7,13 @@ from voice_agent_evals.adapters.scenario_yaml import (
     find_scenarios,
     load_scenario,
 )
-from voice_agent_evals.domain.scenario import RespondWithin, Said, ToolCalled, ToolNotCalled
+from voice_agent_evals.domain.scenario import (
+    NoInputPrompt,
+    RespondWithin,
+    Said,
+    ToolCalled,
+    ToolNotCalled,
+)
 
 
 def write(tmp_path: Path, body: str, fixtures_dir: Path) -> Path:
@@ -51,6 +57,17 @@ def test_barge_in_is_parsed(scenarios_dir: Path) -> None:
             "after_ms",
         ),
         ("name: [unclosed\n", "s.call.yaml"),
+        ("name: x\nturns:\n  - transcript: hi\n", "exactly one of audio, silence_ms"),
+        (
+            "name: x\nturns:\n  - audio: AUDIO\n    silence_ms: 100\n",
+            "exactly one of audio, silence_ms",
+        ),
+        (
+            "name: x\nturns:\n  - silence_ms: 100\n"
+            "    barge_in: {after_ms: 1, stop_within_ms: 1}\n",
+            "cannot barge in",
+        ),
+        ("name: x\nturns:\n  - silence_ms: 0\n", "silence_ms"),
     ],
 )
 def test_rejects_malformed_files(
@@ -58,6 +75,18 @@ def test_rejects_malformed_files(
 ) -> None:
     with pytest.raises(ScenarioFileError, match=message):
         load_scenario(write(tmp_path, body, fixtures_dir))
+
+
+def test_silence_turn_and_no_input_prompt_are_parsed(scenarios_dir: Path) -> None:
+    s = load_scenario(scenarios_dir / "no_input.call.yaml")
+    silent = s.turns[1]
+    assert silent.is_silent
+    assert silent.silence_ms == 8000
+    assert silent.audio.sample_count == 0
+    assert Said(text="still there") in silent.expectations
+    assert not s.turns[0].is_silent
+    assert s.fake_agent is not None
+    assert s.fake_agent.no_input == NoInputPrompt("are you still there?", 6000)
 
 
 def test_missing_audio_is_reported(tmp_path: Path) -> None:

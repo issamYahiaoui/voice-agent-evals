@@ -39,6 +39,9 @@ class TurnWindow:
     speech_end_ms: float
     end_ms: float
     barge_in: bool = False
+    silent: bool = False
+    """A no-input turn: the caller said nothing, so its speech window is the moment the floor
+    passed to it."""
 
 
 @dataclass(frozen=True, slots=True)
