@@ -4,8 +4,9 @@ and how fast it went quiet when interrupted."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
-from voice_agent_evals.domain.audio import SAMPLE_RATE, AudioClip, onset_offset_ms
+from voice_agent_evals.domain.audio import FRAME_MS, SAMPLE_RATE, AudioClip, onset_offset_ms
 from voice_agent_evals.domain.call import CallLog, Segment, TimedFrame, TurnOutcome, TurnWindow
 
 
@@ -47,6 +48,8 @@ def analyse(log: CallLog, merge_gap_ms: float) -> list[TurnOutcome]:
     outcomes: list[TurnOutcome] = []
     for i in range(len(bounds) - 1):
         caller = log.turns[i - 1] if i > 0 else None
+        if caller is not None and caller.silent:
+            caller = _refine_floor(caller, segments)
         outcome = TurnOutcome(
             index=i - 1,
             window_start_ms=bounds[i],
@@ -65,6 +68,16 @@ def analyse(log: CallLog, merge_gap_ms: float) -> list[TurnOutcome]:
                 outcome.barge_in_stop_ms = active.end_ms if active else None
         outcomes.append(outcome)
     return outcomes
+
+
+def _refine_floor(turn: TurnWindow, segments: Sequence[Segment]) -> TurnWindow:
+    """A silent turn starts where the agent last went quiet. The caller only knows that to the
+    frame; the merged speech segments know it to 2 ms."""
+    ends = [s.end_ms for s in segments if s.start_ms <= turn.start_ms]
+    if not ends or abs(ends[-1] - turn.start_ms) > 2 * FRAME_MS:
+        return turn
+    floor = ends[-1]
+    return replace(turn, start_ms=floor, speech_start_ms=floor, speech_end_ms=floor, end_ms=floor)
 
 
 def _boundary(turn: TurnWindow, segments: Sequence[Segment]) -> float:

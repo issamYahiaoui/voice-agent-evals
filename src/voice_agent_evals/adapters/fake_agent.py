@@ -1,5 +1,6 @@
 """A scripted voice agent with no models: it hears caller speech by energy, replies from a
-script with tone speech, reports tool calls, and stops when interrupted.
+script with tone speech, reports tool calls, stops when interrupted, and, if the script says so,
+prompts again when nobody has spoken for a while.
 
 The same core runs in-process behind the loopback transport and inside the sample LiveKit and
 Pipecat bots, so every transport can be tested without keys. Time is whatever the host passes
@@ -44,8 +45,10 @@ class ScriptedAgentCore:
     _speech_started_ms: float | None = None
     _speech_end_ms: float | None = None
     _caller_talking_ms: float = 0.0
+    _caller_spoke_until_ms: float = 0.0
 
     def start(self, t_ms: float) -> None:
+        self._caller_spoke_until_ms = t_ms
         if self.script.greeting:
             self._say(t_ms + 200.0, self.script.greeting, interruptible=True)
 
@@ -55,6 +58,7 @@ class ScriptedAgentCore:
             if self._speech_started_ms is None:
                 self._speech_started_ms = t_ms + bounds[0]
             self._speech_end_ms = t_ms + bounds[1]
+            self._caller_spoke_until_ms = self._speech_end_ms
             self._caller_talking_ms += clip.duration_ms
             self._maybe_stop_for_barge_in(t_ms + clip.duration_ms)
             return
@@ -63,6 +67,20 @@ class ScriptedAgentCore:
         if end is not None and t_ms + clip.duration_ms - end >= ENDPOINT_SILENCE_MS:
             self._speech_started_ms = self._speech_end_ms = None
             self._reply(end + ENDPOINT_SILENCE_MS)
+        elif end is None:
+            self._maybe_prompt_on_no_input(t_ms + clip.duration_ms)
+
+    def _maybe_prompt_on_no_input(self, now_ms: float) -> None:
+        """Speak the no-input prompt once nobody has spoken for `after_ms`. Each prompt counts as
+        speech, so a caller who stays silent is prompted again after another `after_ms`."""
+        prompt = self.script.no_input
+        if prompt is None:
+            return
+        quiet_since = max(
+            [self._caller_spoke_until_ms, *(u.end_ms for u in self.utterances)], default=0.0
+        )
+        if quiet_since <= now_ms and now_ms - quiet_since >= prompt.after_ms:
+            self._say(now_ms, prompt.say, interruptible=True)
 
     def _maybe_stop_for_barge_in(self, now_ms: float) -> None:
         if self._caller_talking_ms < BARGE_IN_SPEECH_MS:

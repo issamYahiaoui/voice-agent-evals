@@ -77,3 +77,8 @@ async def test_trajectory_is_valid_c1() -> None:
         }
     ]
     assert data["final_answer"] == "you are welcome. goodbye!"
+
+
+async def test_html_report_marks_silent_turns() -> None:
+    html = render_report([await run_loopback(scenario("no_input"))])
+    assert "(stays silent up to 8.0 s)" in html

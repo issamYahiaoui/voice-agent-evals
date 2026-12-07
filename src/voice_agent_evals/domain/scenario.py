@@ -59,11 +59,19 @@ Expectation = Said | NeverSaid | ToolCalled | ToolNotCalled | RespondWithin
 
 @dataclass(frozen=True, slots=True)
 class CallerTurn:
+    """One caller turn: recorded audio to play, or, when `silence_ms` is set, a no-input turn in
+    which the caller says nothing for up to `silence_ms` after the agent goes quiet."""
+
     audio: AudioClip
     audio_path: str
     transcript: str = ""
     expectations: tuple[Expectation, ...] = ()
     barge_in: BargeIn | None = None
+    silence_ms: float | None = None
+
+    @property
+    def is_silent(self) -> bool:
+        return self.silence_ms is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,11 +86,20 @@ class ScriptedReply:
 
 
 @dataclass(frozen=True, slots=True)
+class NoInputPrompt:
+    """What the scripted fake agent says after `after_ms` with nobody speaking on the line."""
+
+    say: str
+    after_ms: float = 8000.0
+
+
+@dataclass(frozen=True, slots=True)
 class AgentScript:
     greeting: str | None = None
     replies: tuple[ScriptedReply, ...] = ()
     stop_after_ms: float = 120.0
     """How long the fake agent takes to stop talking when interrupted."""
+    no_input: NoInputPrompt | None = None
 
 
 @dataclass(frozen=True, slots=True)

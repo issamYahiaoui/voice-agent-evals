@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from tests.helpers import run_loopback, scenario, with_script
-from voice_agent_evals.domain.scenario import AgentScript, ScriptedReply
+from voice_agent_evals.domain.scenario import AgentScript, NoInputPrompt, ScriptedReply
 
 
 async def test_loopback_scenario_passes() -> None:
@@ -73,3 +73,38 @@ async def test_silent_agent_fails_every_reply_check() -> None:
     result = await run_loopback(with_script(scenario("order_status"), AgentScript()))
     assert not result.passed
     assert any(f.message == "the agent never replied" for f in result.failures)
+
+
+async def test_silence_turn_passes_when_the_agent_prompts_again() -> None:
+    result = await run_loopback(scenario("no_input"))
+    assert result.passed, result.failures
+    silent = result.outcomes[2]
+    assert silent.transcript == "are you still there?"
+    assert silent.latency_ms is not None
+    assert 6000 <= silent.latency_ms < 6100
+    assert result.outcomes[3].transcript == "you are welcome. goodbye!"
+
+
+async def test_silence_turn_fails_when_the_agent_never_prompts() -> None:
+    base = scenario("no_input")
+    assert base.fake_agent is not None
+    result = await run_loopback(with_script(base, replace(base.fake_agent, no_input=None)))
+    failed = {(f.turn, f.kind) for f in result.failures}
+    assert failed == {(1, "said"), (1, "respond_within_ms")}
+    assert result.outcomes[2].transcript == ""
+
+
+async def test_silence_turn_fails_when_the_prompt_comes_after_the_silence() -> None:
+    base = scenario("no_input")
+    assert base.fake_agent is not None
+    late = NoInputPrompt("are you still there?", after_ms=9000)
+    result = await run_loopback(with_script(base, replace(base.fake_agent, no_input=late)))
+    assert {f.kind for f in result.failures if f.turn == 1} == {"said", "respond_within_ms"}
+
+
+async def test_silence_turn_fails_when_the_prompt_is_too_slow() -> None:
+    base = scenario("no_input")
+    assert base.fake_agent is not None
+    slow = NoInputPrompt("are you still there?", after_ms=7500)
+    result = await run_loopback(with_script(base, replace(base.fake_agent, no_input=slow)))
+    assert [(f.turn, f.kind) for f in result.failures] == [(1, "respond_within_ms")]
