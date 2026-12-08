@@ -96,3 +96,27 @@ def test_barge_in_fails_when_the_agent_keeps_talking() -> None:
 
 def test_barge_in_fails_when_the_agent_was_not_speaking() -> None:
     assert not check_barge_in(BargeIn(1000, 400), outcome(stop=None, speaking=False)).passed
+
+
+def test_backchannel_passes_when_the_agent_talks_past_the_caller() -> None:
+    result = check_barge_in(BargeIn(1000, keeps_talking=True), outcome(stop=1500))
+    assert result.passed
+    assert "500 ms past" in result.message
+
+
+def test_backchannel_fails_when_the_agent_stops_for_it() -> None:
+    result = check_barge_in(BargeIn(1000, keeps_talking=True), outcome(stop=300))
+    assert not result.passed
+    assert "stopped 200 ms after the caller cut in" in result.message
+
+
+def test_backchannel_fails_when_the_agent_was_not_speaking() -> None:
+    expect = BargeIn(1000, keeps_talking=True)
+    assert not check_barge_in(expect, outcome(stop=None, speaking=False)).passed
+
+
+def test_barge_in_needs_a_limit_or_keeps_talking() -> None:
+    with pytest.raises(ValueError, match="exactly one"):
+        BargeIn(1000)
+    with pytest.raises(ValueError, match="exactly one"):
+        BargeIn(1000, 400, keeps_talking=True)

@@ -47,11 +47,17 @@ class RespondWithin:
 
 @dataclass(frozen=True, slots=True)
 class BargeIn:
-    """The caller starts speaking `after_ms` into the agent's reply; the agent must stop within
-    `stop_within_ms` of the caller starting."""
+    """The caller starts speaking `after_ms` into the agent's reply. Either the agent must stop
+    within `stop_within_ms` of the caller starting, or, with `keeps_talking`, the cut-in is a
+    backchannel ("mm-hm") and the agent must keep talking through it."""
 
     after_ms: float
-    stop_within_ms: float
+    stop_within_ms: float | None = None
+    keeps_talking: bool = False
+
+    def __post_init__(self) -> None:
+        if (self.stop_within_ms is None) != self.keeps_talking:
+            raise ValueError("a barge-in needs exactly one of stop_within_ms, keeps_talking")
 
 
 Expectation = Said | NeverSaid | ToolCalled | ToolNotCalled | RespondWithin

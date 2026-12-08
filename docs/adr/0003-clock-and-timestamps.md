@@ -19,7 +19,8 @@ must not be biased by how frames are stamped.
   itself for Pipecat, whose output transport paces at the sender.
 - Latency is the time from the end of the caller's speech (2 ms windows over the fixture) to
   the agent's first audible 2 ms window. Barge-in reaction is the time from the caller starting
-  to speak to the end of the agent utterance that was playing.
+  to speak to the end of the agent utterance that was playing. For a backchannel turn the same
+  end is compared with the end of the caller's speech instead (ADR 12).
 
 ## Consequences
 

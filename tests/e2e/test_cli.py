@@ -27,8 +27,8 @@ def test_cli_runs_scenarios_and_writes_report(
     )
     out = capsys.readouterr().out
     assert code == 0, out
-    assert "5/5 scenarios passed" in out
-    assert report.read_text(encoding="utf-8").count("<section") == 5
+    assert "6/6 scenarios passed" in out
+    assert report.read_text(encoding="utf-8").count("<section") == 6
     data = json.loads((trajectories / "order-status.trajectory.json").read_text(encoding="utf-8"))
     assert data["task_id"] == "order-status"
 

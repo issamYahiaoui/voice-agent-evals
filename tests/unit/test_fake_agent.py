@@ -38,6 +38,21 @@ def test_stops_talking_when_interrupted() -> None:
     assert not core.render(core.utterances[0].end_ms + 20).is_speech()
 
 
+def test_talks_through_and_ignores_a_backchannel() -> None:
+    stubborn = AgentScript(
+        replies=(
+            ScriptedReply("a long answer that goes on", delay_ms=200, stops_on_barge_in=False),
+            ScriptedReply("a second reply"),
+        )
+    )
+    core = ScriptedAgentCore(stubborn)
+    feed(core, 0, tone(200).concat(AudioClip.silence(1000)))
+    start = core.utterances[0].start_ms
+    feed(core, start + 300, tone(300).concat(AudioClip.silence(2000)))
+    assert core.utterances[0].stop_ms is None
+    assert len(core.utterances) == 1
+
+
 def test_render_is_silent_without_utterances() -> None:
     assert not ScriptedAgentCore(AgentScript()).render(0).is_speech()
 

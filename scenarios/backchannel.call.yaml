@@ -1,0 +1,30 @@
+# The caller says "mm-hm" while the agent explains. That is a backchannel, not an interruption:
+# the agent must keep talking through it, and must not answer it.
+version: 1
+name: backchannel
+description: Caller says mm-hm during a long answer; the agent keeps talking.
+language: en
+agent_speaks_first: true
+turns:
+  - audio: ../fixtures/audio/en_order_status.wav
+    transcript: Hi, I am calling about order forty two. Where is it?
+    expect:
+      - tool_called: lookup_order
+      - said: courier
+  - audio: ../fixtures/audio/en_mm_hm.wav
+    transcript: Mm-hm.
+    barge_in: { after_ms: 1200, keeps_talking: true }
+  - audio: ../fixtures/audio/en_thanks.wav
+    transcript: Great, thank you. Bye.
+    expect:
+      - said: goodbye
+fake_agent:
+  greeting: thanks for calling acme. how can i help?
+  replies:
+    - say: order 42 left our warehouse on monday and is now with the courier who will deliver it on friday between nine and five.
+      delay_ms: 400
+      stops_on_barge_in: false
+      tool_calls:
+        - { name: lookup_order, arguments: { order_id: "42" } }
+    - say: you are welcome. goodbye.
+      delay_ms: 300

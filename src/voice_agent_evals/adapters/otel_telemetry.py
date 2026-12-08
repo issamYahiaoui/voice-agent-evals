@@ -144,8 +144,9 @@ class OtelTelemetry(Telemetry):
         attributes = {**self._common(result), "caller.turn.index": outcome.index}
         if outcome.latency_ms is not None:
             attributes["caller.turn.reply_latency_ms"] = outcome.latency_ms
-        if outcome.barge_in_reaction_ms is not None:
-            attributes["caller.turn.barge_in_reaction_ms"] = outcome.barge_in_reaction_ms
+        stopped_in = result.stopped_in_ms(outcome)
+        if stopped_in is not None:
+            attributes["caller.turn.barge_in_reaction_ms"] = stopped_in
         if self._capture_content and outcome.transcript:
             attributes["caller.turn.transcript"] = outcome.transcript
         return attributes

@@ -78,7 +78,7 @@ def _to_output(result: ScenarioResult) -> PlaygroundResult:
                 latency_ms=o.latency_ms,
                 said=o.transcript,
                 tools=[c.name for c in o.tool_calls],
-                stopped_in_ms=o.barge_in_reaction_ms,
+                stopped_in_ms=result.stopped_in_ms(o),
             )
             for o in result.outcomes
         ],

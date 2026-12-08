@@ -88,3 +88,11 @@ class TurnOutcome:
         if self.caller is None or self.barge_in_stop_ms is None:
             return None
         return self.barge_in_stop_ms - self.caller.speech_start_ms
+
+    @property
+    def talked_past_caller_ms(self) -> float | None:
+        """How long the interrupted utterance went on after the caller stopped speaking;
+        negative if the agent went quiet before the caller finished."""
+        if self.caller is None or self.barge_in_stop_ms is None:
+            return None
+        return self.barge_in_stop_ms - self.caller.speech_end_ms

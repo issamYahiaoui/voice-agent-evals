@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,899 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
-| Test code | 1,384 lines of Python | `scc tests` |
-| Tests | 135 (91.5% line coverage, suite runs in 73.4 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 2,955 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
+| Test code | 1,454 lines of Python | `scc tests` |
+| Tests | 146 (91.7% line coverage, suite runs in 91.4 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
 | Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -80,7 +80,7 @@ flowchart LR
    listens for up to `silence_ms`, to check what the agent does when nobody answers.
 3. Everything both sides send is stamped on one clock. After the call, the timeline gives each
    turn's reply latency (end of caller speech to first agent audio) and, for barge-in turns,
-   how long the agent took to stop.
+   how long the agent took to stop, or whether it talked through a backchannel.
 4. The agent's audio per turn is transcribed, and every expectation is checked.
 
 A scenario:
@@ -110,6 +110,25 @@ turns:
 Assertions: `said` (text, regex, or meaning via a judge), `never_said` (per turn, or
 `never_say` for the whole call), `tool_called` with an argument subset, `tool_not_called`,
 `respond_within_ms`, and `barge_in`.
+
+### Backchannels the agent should talk through
+
+A caller who says "mm-hm" or "okay" while the agent explains is not asking it to stop. Mark
+that turn with `keeps_talking: true` instead of a stop limit:
+
+```yaml
+  - audio: ../fixtures/audio/en_mm_hm.wav
+    barge_in: { after_ms: 1200, keeps_talking: true }
+```
+
+The caller cuts in `after_ms` into the reply as usual. The check passes when the agent's
+utterance is still playing after the caller's backchannel ends, and fails with how fast the
+agent stopped if it went quiet first. A turn gives either `stop_within_ms` or
+`keeps_talking: true`, never both. Make the backchannel recording longer than your agent's
+usual stop reaction, or a late stop looks like talking through. In the scripted fake agent a
+reply with `stops_on_barge_in: false` talks through a cut-in and does not answer it, which is
+how [`scenarios/backchannel.call.yaml`](scenarios/backchannel.call.yaml) runs in CI.
+([ADR 12](docs/adr/0012-backchannel-barge-in.md))
 
 ### Silence and no-input turns
 

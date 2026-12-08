@@ -41,6 +41,14 @@ def test_barge_in_is_parsed(scenarios_dir: Path) -> None:
     turn = load_scenario(scenarios_dir / "barge_in.call.yaml").turns[1]
     assert turn.barge_in is not None
     assert turn.barge_in.stop_within_ms == 400
+    assert not turn.barge_in.keeps_talking
+
+
+def test_backchannel_barge_in_is_parsed(scenarios_dir: Path) -> None:
+    turn = load_scenario(scenarios_dir / "backchannel.call.yaml").turns[1]
+    assert turn.barge_in is not None
+    assert turn.barge_in.keeps_talking
+    assert turn.barge_in.stop_within_ms is None
 
 
 @pytest.mark.parametrize(
@@ -68,6 +76,15 @@ def test_barge_in_is_parsed(scenarios_dir: Path) -> None:
             "cannot barge in",
         ),
         ("name: x\nturns:\n  - silence_ms: 0\n", "silence_ms"),
+        (
+            "name: x\nturns:\n  - audio: AUDIO\n    barge_in: {after_ms: 1}\n",
+            "exactly one of stop_within_ms, keeps_talking",
+        ),
+        (
+            "name: x\nturns:\n  - audio: AUDIO\n"
+            "    barge_in: {after_ms: 1, stop_within_ms: 1, keeps_talking: true}\n",
+            "exactly one of stop_within_ms, keeps_talking",
+        ),
     ],
 )
 def test_rejects_malformed_files(
