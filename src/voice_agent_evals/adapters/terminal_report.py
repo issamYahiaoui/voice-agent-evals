@@ -18,11 +18,10 @@ def _turn_line(result: ScenarioResult, index: int, color: bool) -> str:
     label = "greeting" if outcome.index < 0 else f"turn {outcome.index + 1}"
     latency = f"{outcome.latency_ms:6.0f} ms" if outcome.latency_ms is not None else "       — "
     tools = ", ".join(c.name for c in outcome.tool_calls)
-    stop = (
-        f"  stopped in {outcome.barge_in_reaction_ms:.0f} ms"
-        if outcome.barge_in_reaction_ms is not None
-        else ""
-    )
+    stopped_in = result.stopped_in_ms(outcome)
+    stop = f"  stopped in {stopped_in:.0f} ms" if stopped_in is not None else ""
+    if result.kept_talking(outcome):
+        stop = "  kept talking"
     said = outcome.transcript or "—"
     extra = _paint(f"  [{tools}]", DIM, color) if tools else ""
     return f"    {label:<9} {latency}  {said[:70]}{extra}{stop}"

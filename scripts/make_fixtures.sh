@@ -16,5 +16,6 @@ say() { # voice file text
 say en-us en_order_status.wav "Hi, I am calling about order forty two. Where is it?"
 say en-us en_change_address.wav "Sorry, wait. Can I change the delivery address?"
 say en-us en_thanks.wav "Great, thank you. Bye."
+say en-us en_mm_hm.wav "Mm hm."
 say ar ar_order_status.wav "مرحبا، أين طلبي رقم اثنين وأربعين؟"
 say ar ar_thanks.wav "شكرا جزيلا، مع السلامة."

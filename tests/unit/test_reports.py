@@ -82,3 +82,13 @@ async def test_trajectory_is_valid_c1() -> None:
 async def test_html_report_marks_silent_turns() -> None:
     html = render_report([await run_loopback(scenario("no_input"))])
     assert "(stays silent up to 8.0 s)" in html
+
+
+async def test_reports_say_the_agent_kept_talking_through_a_backchannel() -> None:
+    result = await run_loopback(scenario("backchannel"))
+    text = render([result])
+    assert "kept talking" in text
+    assert "stopped in" not in text
+    html = render_report([result])
+    assert "(backchannel)" in html
+    assert "kept talking" in html

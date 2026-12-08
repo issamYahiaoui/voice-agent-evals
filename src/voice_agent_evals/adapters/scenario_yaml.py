@@ -76,7 +76,14 @@ ExpectationSpec = (
 
 class BargeInSpec(_Model):
     after_ms: float = Field(ge=0)
-    stop_within_ms: float = Field(gt=0)
+    stop_within_ms: float | None = Field(default=None, gt=0)
+    keeps_talking: bool = False
+
+    @model_validator(mode="after")
+    def _stop_or_keep_talking(self) -> BargeInSpec:
+        if (self.stop_within_ms is None) != self.keeps_talking:
+            raise ValueError("give exactly one of stop_within_ms, keeps_talking: true")
+        return self
 
 
 class TurnSpec(_Model):
@@ -202,7 +209,9 @@ def _turn(spec: TurnSpec, base: Path) -> d.CallerTurn:
         audio_path=str(path),
         transcript=spec.transcript,
         expectations=expectations,
-        barge_in=d.BargeIn(barge.after_ms, barge.stop_within_ms) if barge else None,
+        barge_in=(
+            d.BargeIn(barge.after_ms, barge.stop_within_ms, barge.keeps_talking) if barge else None
+        ),
     )
 
 

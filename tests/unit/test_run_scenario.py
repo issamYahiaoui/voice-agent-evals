@@ -63,6 +63,28 @@ async def test_barge_in_fails_when_the_agent_is_slow_to_stop() -> None:
     assert not next(a for a in result.assertions if a.kind == "barge_in").passed
 
 
+async def test_backchannel_passes_when_the_agent_keeps_talking() -> None:
+    result = await run_loopback(scenario("backchannel"))
+    assert result.passed, result.failures
+    barge = next(a for a in result.assertions if a.kind == "barge_in")
+    assert "kept talking" in barge.message
+    assert result.kept_talking(result.outcomes[2])
+    assert result.stopped_in_ms(result.outcomes[2]) is None
+    assert result.outcomes[3].transcript == "you are welcome. goodbye."
+
+
+async def test_backchannel_fails_when_the_agent_stops_for_it() -> None:
+    base = scenario("backchannel")
+    assert base.fake_agent is not None
+    yielding = replace(base.fake_agent.replies[0], stops_on_barge_in=True)
+    script = replace(base.fake_agent, replies=(yielding, *base.fake_agent.replies[1:]))
+    result = await run_loopback(with_script(base, script))
+    barge = next(a for a in result.assertions if a.kind == "barge_in")
+    assert not barge.passed
+    assert "expected it to keep talking" in barge.message
+    assert not result.kept_talking(result.outcomes[2])
+
+
 async def test_arabic_scenario_passes() -> None:
     result = await run_loopback(scenario("arabic_order_status"))
     assert result.passed, result.failures

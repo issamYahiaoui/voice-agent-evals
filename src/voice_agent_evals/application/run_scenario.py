@@ -44,6 +44,18 @@ class ScenarioResult:
     def failures(self) -> list[AssertionResult]:
         return [a for a in self.assertions if not a.passed]
 
+    def kept_talking(self, outcome: TurnOutcome) -> bool:
+        """A backchannel turn (`keeps_talking`) in which the agent did talk through the cut-in."""
+        if outcome.index < 0:
+            return False
+        barge = self.scenario.turns[outcome.index].barge_in
+        past = outcome.talked_past_caller_ms
+        return barge is not None and barge.keeps_talking and past is not None and past > 0
+
+    def stopped_in_ms(self, outcome: TurnOutcome) -> float | None:
+        """How fast the agent went quiet after a cut-in, or None if it never had to stop."""
+        return None if self.kept_talking(outcome) else outcome.barge_in_reaction_ms
+
 
 class RunScenario:
     def __init__(self, transport: Transport, stt: SpeechToText, judge: Judge) -> None:

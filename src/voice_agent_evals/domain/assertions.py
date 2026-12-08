@@ -111,12 +111,31 @@ def check_barge_in(expect: BargeIn, outcome: TurnOutcome) -> AssertionResult:
         return AssertionResult(
             outcome.index, "barge_in", False, "the agent was not speaking when the caller cut in"
         )
+    if expect.keeps_talking:
+        return _check_kept_talking(outcome)
     reaction = outcome.barge_in_reaction_ms
-    if reaction is None:
+    limit = expect.stop_within_ms
+    if reaction is None or limit is None:
         return AssertionResult(outcome.index, "barge_in", False, "the agent never stopped talking")
     return AssertionResult(
         outcome.index,
         "barge_in",
-        reaction <= expect.stop_within_ms,
-        f"stopped {reaction:.0f} ms after the caller cut in (limit {expect.stop_within_ms:.0f} ms)",
+        reaction <= limit,
+        f"stopped {reaction:.0f} ms after the caller cut in (limit {limit:.0f} ms)",
     )
+
+
+def _check_kept_talking(outcome: TurnOutcome) -> AssertionResult:
+    """Passes when the interrupted utterance outlasts the caller's speech."""
+    past = outcome.talked_past_caller_ms
+    reaction = outcome.barge_in_reaction_ms
+    if past is None or reaction is None:
+        return AssertionResult(outcome.index, "barge_in", False, "no agent speech at the cut-in")
+    if past > 0:
+        message = f"kept talking through the cut-in, {past:.0f} ms past the end of it"
+        return AssertionResult(outcome.index, "barge_in", True, message)
+    message = (
+        f"stopped {reaction:.0f} ms after the caller cut in, before the caller finished; "
+        "expected it to keep talking"
+    )
+    return AssertionResult(outcome.index, "barge_in", False, message)

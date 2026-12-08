@@ -1,6 +1,7 @@
 """A scripted voice agent with no models: it hears caller speech by energy, replies from a
 script with tone speech, reports tool calls, stops when interrupted, and, if the script says so,
-prompts again when nobody has spoken for a while.
+prompts again when nobody has spoken for a while. Caller speech that starts while it is saying
+something it does not stop for is a backchannel: it keeps talking and does not reply to it.
 
 The same core runs in-process behind the loopback transport and inside the sample LiveKit and
 Pipecat bots, so every transport can be tested without keys. Time is whatever the host passes
@@ -46,6 +47,7 @@ class ScriptedAgentCore:
     _speech_end_ms: float | None = None
     _caller_talking_ms: float = 0.0
     _caller_spoke_until_ms: float = 0.0
+    _backchannel: bool = False
 
     def start(self, t_ms: float) -> None:
         self._caller_spoke_until_ms = t_ms
@@ -57,6 +59,7 @@ class ScriptedAgentCore:
         if bounds is not None:
             if self._speech_started_ms is None:
                 self._speech_started_ms = t_ms + bounds[0]
+                self._backchannel = self._talking_uninterruptibly(self._speech_started_ms)
             self._speech_end_ms = t_ms + bounds[1]
             self._caller_spoke_until_ms = self._speech_end_ms
             self._caller_talking_ms += clip.duration_ms
@@ -66,7 +69,8 @@ class ScriptedAgentCore:
         end = self._speech_end_ms
         if end is not None and t_ms + clip.duration_ms - end >= ENDPOINT_SILENCE_MS:
             self._speech_started_ms = self._speech_end_ms = None
-            self._reply(end + ENDPOINT_SILENCE_MS)
+            if not self._backchannel:
+                self._reply(end + ENDPOINT_SILENCE_MS)
         elif end is None:
             self._maybe_prompt_on_no_input(t_ms + clip.duration_ms)
 
@@ -81,6 +85,9 @@ class ScriptedAgentCore:
         )
         if quiet_since <= now_ms and now_ms - quiet_since >= prompt.after_ms:
             self._say(now_ms, prompt.say, interruptible=True)
+
+    def _talking_uninterruptibly(self, t_ms: float) -> bool:
+        return any(u.start_ms <= t_ms < u.end_ms and not u.interruptible for u in self.utterances)
 
     def _maybe_stop_for_barge_in(self, now_ms: float) -> None:
         if self._caller_talking_ms < BARGE_IN_SPEECH_MS:
