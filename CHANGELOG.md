@@ -3,6 +3,12 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.8.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.7.0...v0.8.0) (2026-12-08)
+
+### Features
+
+* barge-in turns that expect the agent to talk through a backchannel ([165a1c2](https://github.com/issamYahiaoui/voice-agent-evals/commit/165a1c2d39acbc3ea6deb032c70eecfe2b49d2b0))
+
 ## [0.7.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.6.1...v0.7.0) (2026-12-07)
 
 ### Features
