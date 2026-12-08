@@ -86,6 +86,7 @@ uv run caller run scenarios --report out/report.html</code></pre>
             <tr><td>Tool not called</td><td><code>tool_not_called: lookup_order</code></td><td>The agent did not call it in this turn</td></tr>
             <tr><td>Reply latency</td><td><code>respond_within_ms: 1500</code></td><td>The agent starts speaking within the limit after the caller stops</td></tr>
             <tr><td>Barge-in</td><td><code>barge_in: { after_ms: 1200, stop_within_ms: 400 }</code></td><td>The agent stops talking within the limit after the caller cuts in</td></tr>
+            <tr><td>Backchannel</td><td><code>barge_in: { after_ms: 1200, keeps_talking: true }</code></td><td>The agent talks through the caller's "mm-hm" instead of stopping</td></tr>
           </tbody>
         </table>
       </div>
