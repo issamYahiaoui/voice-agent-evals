@@ -73,6 +73,10 @@ jobs:
         run: |
           uv run pytest tests/integration/test_livekit_transport.py -m livekit -rs
           uv run caller run scenarios/livekit_order_status.call.yaml --transport livekit --report out/livekit.html
+      - name: Place four LiveKit calls at once
+        run: |
+          s=scenarios/livekit_order_status.call.yaml
+          uv run caller run $s $s $s $s --transport livekit -j 4
       - name: Restart the agent without its tool-call hook, exporting spans to the caller
         run: |
           pkill -f examples/livekit_agent/agent.py || true
@@ -91,6 +95,26 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: livekit-report, path: out/livekit.html, if-no-files-found: ignore }
+
+  pipecat:
+    name: Pipecat calls against the sample bot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - run: uv sync --locked --all-extras --all-groups
+      - name: Start the sample bot
+        run: |
+          nohup uv run python examples/pipecat_bot/bot.py scenarios/order_status.call.yaml > bot.log 2>&1 &
+          for i in $(seq 1 60); do (echo > /dev/tcp/localhost/8765) 2>/dev/null && break; sleep 1; done
+      - name: One call, then four calls at once
+        run: |
+          s=scenarios/order_status.call.yaml
+          uv run caller run $s --transport pipecat
+          uv run caller run $s $s $s $s --transport pipecat -j 4
+      - if: always()
+        run: tail -50 bot.log
 
   playground:
     name: Playground in a browser
