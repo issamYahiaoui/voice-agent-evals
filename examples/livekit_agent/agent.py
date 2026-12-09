@@ -53,7 +53,9 @@ def calls_load(server: AgentServer) -> float:
     return min(len(server.active_jobs) / MAX_CALLS, 1.0)
 
 
-server = AgentServer(load_fnc=calls_load)
+# Full only when MAX_CALLS calls are in progress, so `caller run -j 4` gets four agents. The
+# default threshold (0.7) would turn the fourth call away.
+server = AgentServer(load_fnc=calls_load, load_threshold=1.0)
 
 
 async def report_tool_call(room: rtc.Room, message: ToolCallMessage) -> None:
