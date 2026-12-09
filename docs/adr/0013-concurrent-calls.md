@@ -23,8 +23,10 @@ with the sum of every call. Most of that time the caller only waits for 20 ms ti
 - The sample Pipecat bot serves every websocket connection with its own pipeline, through
   Pipecat's FastAPI websocket transport under uvicorn. The single-client server transport
   turns a second connection away while one call is up. The sample LiveKit agent declares
-  itself full only at four calls in progress, instead of LiveKit's default threshold of 0.7,
-  which would refuse the fourth.
+  itself full only at eight calls in progress, instead of LiveKit's default threshold of 0.7.
+  Eight, not four: a job from the previous call can still be shutting down when the next
+  suite starts, and the worker counts it. With room for exactly four, CI's fourth call was
+  never dispatched.
 - The benchmark places the same suite of four short calls with `-j 1` and `-j 4`, on loopback
   on the monotonic clock and against the Pipecat bot, and reports the wall time of both.
 

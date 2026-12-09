@@ -187,7 +187,7 @@ uv run caller run $s $s $s $s --transport pipecat -j 4   # four calls in about t
 ```
 
 Your agent has to take that many calls: the sample Pipecat bot gives every connection its own
-pipeline, and the sample LiveKit agent accepts four jobs. All calls share the host's CPU, so
+pipeline, and the sample LiveKit agent accepts up to eight jobs. All calls share the host's CPU, so
 keep tight latency limits at `-j 1` on small runners.
 ([ADR 13](docs/adr/0013-concurrent-calls.md))
 

@@ -43,7 +43,8 @@ from voice_agent_evals.domain.audio import FRAME_MS, SAMPLE_RATE, AudioClip
 SCRIPT = Path(os.environ.get("CALLER_AGENT_SCRIPT", "scenarios/livekit_order_status.call.yaml"))
 ORDERS = {"42": "ships today and arrives friday"}
 
-MAX_CALLS = 4
+# Room for `caller run -j 4` plus jobs from earlier calls that are still shutting down.
+MAX_CALLS = 8
 TOOL_HOOK = os.environ.get("CALLER_AGENT_TOOL_HOOK", "on") != "off"
 
 
@@ -53,8 +54,8 @@ def calls_load(server: AgentServer) -> float:
     return min(len(server.active_jobs) / MAX_CALLS, 1.0)
 
 
-# Full only when MAX_CALLS calls are in progress, so `caller run -j 4` gets four agents. The
-# default threshold (0.7) would turn the fourth call away.
+# Full only when MAX_CALLS calls are in progress. The default threshold (0.7) would turn calls
+# away while the worker still has room.
 server = AgentServer(load_fnc=calls_load, load_threshold=1.0)
 
 
