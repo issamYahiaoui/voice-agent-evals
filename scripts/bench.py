@@ -1,17 +1,17 @@
-"""Benchmark: scenario run time, and the error of the caller's latency measurement against a
-fake agent whose reply delay is known.
+"""Benchmark: scenario run time, the error of the caller's latency measurement against a
+fake agent whose reply delay is known, and the wall time of a suite placed one call at a time
+against four at a time (`caller run -j 4`).
 
 Rules: warm-up runs, at least 30 measured runs, monotonic clock, fakes with a
 known fixed delay, raw results committed as JSON. Writes bench/results.json.
 
-    uv run python scripts/bench.py [--runs 30] [--skip-pipecat]
+    uv run python scripts/bench.py [--runs 30] [--skip-pipecat] [--skip-suites]
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import datetime as dt
 import json
 import os
@@ -20,6 +20,8 @@ import statistics
 import subprocess
 import sys
 import time
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,7 @@ from voice_agent_evals.adapters.scenario_yaml import load_scenario  # noqa: E402
 from voice_agent_evals.adapters.tone_speech import ToneSpeechToText  # noqa: E402
 from voice_agent_evals.application.ports import Transport  # noqa: E402
 from voice_agent_evals.application.run_scenario import RunScenario  # noqa: E402
+from voice_agent_evals.application.run_suite import RunSuite  # noqa: E402
 from voice_agent_evals.domain.scenario import Scenario  # noqa: E402
 
 WARMUP = int(os.environ.get("BENCH_WARMUP", "3"))
@@ -82,38 +85,69 @@ async def latency_errors(transport: Transport, scenario: Scenario, runs: int) ->
     return errors
 
 
-async def pipecat_errors(scenario: Scenario, runs: int) -> list[float]:
+@asynccontextmanager
+async def pipecat_bot(scenario: Scenario) -> AsyncGenerator[Transport]:
+    """The sample Pipecat bot on a free localhost port, one pipeline per call."""
     import socket
 
-    from examples.pipecat_bot.bot import build_worker
-    from pipecat.workers.runner import WorkerRunner
+    from examples.pipecat_bot.bot import running
 
     from voice_agent_evals.adapters.pipecat_transport import PipecatTransport
 
     assert scenario.fake_agent is not None
-    known = ENDPOINT_SILENCE_MS + scenario.fake_agent.replies[0].delay_ms
-    errors: list[float] = []
+    with socket.socket() as s:
+        s.bind(("localhost", 0))
+        port = int(s.getsockname()[1])
+    async with running(scenario.fake_agent, port) as url:
+        yield PipecatTransport(url)
+
+
+async def pipecat_errors(scenario: Scenario, runs: int) -> list[float]:
+    async with pipecat_bot(scenario) as transport:
+        return await latency_errors(transport, scenario, runs)
+
+
+SUITE_CALLS = 4
+
+
+async def suite_times(
+    transport: Transport, scenario: Scenario, jobs: int, runs: int
+) -> list[float]:
+    """Wall time of a suite of SUITE_CALLS calls, placed `jobs` at a time."""
+    suite = RunSuite(RunScenario(transport, ToneSpeechToText(), KeywordJudge()), jobs)
+    times: list[float] = []
     for i in range(WARMUP + runs):
-        # The sample bot serves one call per pipeline, like a real single-client bot.
-        with socket.socket() as s:
-            s.bind(("localhost", 0))
-            port = int(s.getsockname()[1])
-        runner = WorkerRunner(handle_sigint=False)
-        await runner.add_workers(build_worker(scenario.fake_agent, port=port))
-        task = asyncio.create_task(runner.run())
-        await asyncio.sleep(0.5)
-        result = await RunScenario(
-            PipecatTransport(f"ws://localhost:{port}"), ToneSpeechToText(), KeywordJudge()
-        )(scenario)
-        await runner.cancel()
-        with contextlib.suppress(asyncio.CancelledError, TimeoutError):
-            await asyncio.wait_for(task, 5)
-        latency = result.outcomes[1].latency_ms
-        if latency is None:
-            raise RuntimeError(f"pipecat run {i}: the bot did not reply")
+        start = time.perf_counter()
+        results = await suite([scenario] * SUITE_CALLS)
+        elapsed = 1000 * (time.perf_counter() - start)
+        if not all(r.passed for r in results):
+            raise RuntimeError(f"suite run {i} with -j {jobs}: a call failed")
         if i >= WARMUP:
-            errors.append(latency - known)
-    return errors
+            times.append(elapsed)
+    return times
+
+
+async def suite_benchmarks(scenario: Scenario, runs: int, pipecat: bool) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for jobs in (1, SUITE_CALLS):
+        raw = await suite_times(LoopbackTransport(realtime=True), scenario, jobs, runs)
+        out[f"suite_wall_time_loopback_j{jobs}_ms"] = {
+            "what": f"wall time of {SUITE_CALLS} calls of bench/known_delay.call.yaml, "
+            f"-j {jobs}, loopback on the monotonic clock",
+            **summary(raw),
+            "raw": [round(v, 3) for v in raw],
+        }
+    if pipecat:
+        async with pipecat_bot(scenario) as transport:
+            for jobs in (1, SUITE_CALLS):
+                raw = await suite_times(transport, scenario, jobs, runs)
+                out[f"suite_wall_time_pipecat_j{jobs}_ms"] = {
+                    "what": f"wall time of {SUITE_CALLS} calls of bench/known_delay.call.yaml, "
+                    f"-j {jobs}, Pipecat websocket bot on localhost",
+                    **summary(raw),
+                    "raw": [round(v, 3) for v in raw],
+                }
+    return out
 
 
 def machine() -> dict[str, Any]:
@@ -146,6 +180,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=30)
     parser.add_argument("--skip-pipecat", action="store_true")
+    parser.add_argument("--skip-suites", action="store_true")
     parser.add_argument("--out", type=Path, default=ROOT / "bench" / "results.json")
     args = parser.parse_args()
     if args.runs < 30:
@@ -181,11 +216,16 @@ async def main() -> None:
             **summary(raw),
             "raw": [round(v, 3) for v in raw],
         }
+    if not args.skip_suites:
+        results["suite_calls"] = SUITE_CALLS
+        results["benchmarks"].update(
+            await suite_benchmarks(known_delay, args.runs, pipecat=not args.skip_pipecat)
+        )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     for name, data in results["benchmarks"].items():
         print(
-            f"{name:<30} p50 {data['p50']:>8} ms   p95 {data['p95']:>8} ms   ({data['runs']} runs)"
+            f"{name:<34} p50 {data['p50']:>8} ms   p95 {data['p95']:>8} ms   ({data['runs']} runs)"
         )
 
 
