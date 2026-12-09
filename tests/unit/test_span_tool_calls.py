@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 
 import pytest
@@ -68,11 +69,14 @@ class FakeSpans(SpanSource):
     def __init__(self) -> None:
         self.received: list[Span] = []
         self.running = False
+        self.starts = 0
 
     def spans(self) -> Sequence[Span]:
         return self.received
 
     async def start(self) -> None:
+        self.starts += 1
+        await asyncio.sleep(0)  # a real receiver binds a socket here; let others run meanwhile
         self.running = True
 
     async def stop(self) -> None:
@@ -128,3 +132,13 @@ async def test_aclose_stops_the_receiver_and_the_inner_transport() -> None:
     await transport.aclose()
     assert not spans.running
     assert inner.closed
+
+
+async def test_calls_connecting_at_once_start_the_receiver_once() -> None:
+    spans = FakeSpans()
+    transport = SpanToolCalls(FakeTransport(frozenset({ROOM})), spans)
+    await asyncio.gather(
+        *(transport.connect(scenario("order_status"), transport.clock()) for _ in range(4))
+    )
+    assert spans.starts == 1
+    assert spans.running

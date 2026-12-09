@@ -34,10 +34,10 @@ runs the same files as tests.
 ## The headline number
 
 <!-- HEADLINE:START -->
-**Reply latency is measured to within 1.2 ms (p95)** of a known 1000 ms delay on loopback, and to within 3.0 ms through a real Pipecat websocket bot, where the difference includes the real transport delay.
-A 19 s two-turn scenario runs in 132 ms (p50) on loopback, because the fake agent runs on virtual time.
+**Reply latency is measured to within 1.3 ms (p95)** of a known 1000 ms delay on loopback, and to within 3.3 ms through a real Pipecat websocket bot, where the difference includes the real transport delay.
+A 19 s two-turn scenario runs in 150 ms (p50) on loopback, because the fake agent runs on virtual time. Against a Pipecat bot, `caller run -j 4` places 4 calls in 4.1 s instead of 16.2 s.
 
-Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `c8c9083a7b35`, 2026-12-01).
+Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `9fb50d16eab1`, 2026-12-09).
 <!-- HEADLINE:END -->
 
 ## By the numbers
@@ -45,13 +45,15 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 2,955 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
-| Test code | 1,454 lines of Python | `scc tests` |
-| Tests | 146 (91.7% line coverage, suite runs in 91.4 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 3,010 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
+| Test code | 1,571 lines of Python | `scc tests` |
+| Tests | 158 (91.8% line coverage, suite runs in 100.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
-| Scenario run time | p50 131.91 ms, p95 175.03 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `c8c9083a7b35`, 2026-12-01 |
-| Latency measurement error, loopback | p50 0.66 ms, p95 1.18 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
-| Latency measurement error, Pipecat | p50 2.16 ms, p95 2.96 ms | same, through a Pipecat websocket bot on localhost, 30 runs |
+| Scenario run time | p50 149.68 ms, p95 204.6 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `9fb50d16eab1`, 2026-12-09 |
+| Latency measurement error, loopback | p50 0.84 ms, p95 1.32 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
+| Latency measurement error, Pipecat | p50 2.09 ms, p95 3.28 ms | same, through a Pipecat websocket bot on localhost, 30 runs |
+| Suite wall time, loopback, monotonic clock | `-j 1`: p50 16.19 s; `-j 4`: p50 4.06 s, p95 4.08 s | 4 calls of a 4 s scenario, 30 runs each |
+| Suite wall time, Pipecat bot | `-j 1`: p50 16.20 s; `-j 4`: p50 4.07 s, p95 4.08 s | 4 calls of a 4 s scenario, 30 runs each |
 
 Regenerate with `make bench stats`; CI fails if this table is out of date. Raw results: [`bench/results.json`](bench/results.json).
 <!-- STATS:END -->
@@ -154,7 +156,7 @@ fake_agent:
 |---|---|---|
 | `loopback` | In-process scripted fake agent (`fake_agent:` in the scenario) | Nothing; this is for CI and for testing Caller itself |
 | `livekit` | Joins a fresh room as participant `caller`, publishes the WAV as its microphone, subscribes to the agent | Tool calls as text streams on `caller.tool_calls` (5 lines, see [`examples/livekit_agent`](examples/livekit_agent/agent.py)), or nothing but an OTLP exporter with `--tool-calls otel` |
-| `pipecat` | Websocket client to `SingleClientWebsocketServerTransport` with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
+| `pipecat` | Websocket client to Pipecat's websocket transports (FastAPI or single-client server) with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
 
 ```bash
 docker compose up        # LiveKit dev server + sample agent + the caller; writes out/report.html
@@ -173,6 +175,23 @@ async def test_order_status(caller):  # fixture from the pytest plugin
     assert result.passed, result.failures
     assert result.outcomes[1].latency_ms < 1200
 ```
+
+### Several calls at once
+
+Calls over a real transport take as long as the conversation. `caller run -j 4` (`--jobs`)
+places four calls at once; results, reports and trajectories come out in the same order as with
+`-j 1`, and on loopback they are identical.
+
+```bash
+uv run --extra pipecat --group bot python examples/pipecat_bot/bot.py scenarios/order_status.call.yaml &
+s=scenarios/order_status.call.yaml
+uv run caller run $s $s $s $s --transport pipecat -j 4   # four calls in about the time of one
+```
+
+Your agent has to take that many calls: the sample Pipecat bot gives every connection its own
+pipeline, and the sample LiveKit agent accepts up to eight jobs. All calls share the host's CPU, so
+keep tight latency limits at `-j 1` on small runners.
+([ADR 13](docs/adr/0013-concurrent-calls.md))
 
 ### Tool calls from OpenTelemetry spans
 
@@ -251,6 +270,9 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   The cost of spans: a shared clock and a local port. ([ADR 10](docs/adr/0010-tool-calls-from-spans.md))
 - **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
+- **Concurrency in one event loop.** `-j N` runs calls side by side as tasks, not processes;
+  the caller mostly waits for 20 ms ticks, so one process keeps up with several calls. The
+  cost: they share a CPU with each other. ([ADR 13](docs/adr/0013-concurrent-calls.md))
 - **One HTML file per run** with the call audio embedded, so a CI artifact is enough to hear
   a failure. ([ADR 5](docs/adr/0005-reports.md))
 - **Results over time in Loki, not Prometheus.** A test run is a short process that exports

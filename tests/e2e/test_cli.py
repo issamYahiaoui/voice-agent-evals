@@ -33,6 +33,31 @@ def test_cli_runs_scenarios_and_writes_report(
     assert data["task_id"] == "order-status"
 
 
+def test_cli_jobs_give_the_same_report_as_one_at_a_time(
+    tmp_path: Path, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    outputs: list[str] = []
+    for jobs in ("1", "4"):
+        code = main(["run", str(scenarios_dir), "-j", jobs, "--trajectories", str(tmp_path / jobs)])
+        assert code == 0
+        outputs.append(capsys.readouterr().out)
+    assert outputs[0] == outputs[1]  # same scenarios, turns and latencies, in the same order
+    for path in (tmp_path / "1").iterdir():
+        one = json.loads(path.read_text(encoding="utf-8"))
+        four = json.loads((tmp_path / "4" / path.name).read_text(encoding="utf-8"))
+        assert {**four, "run_id": ""} == {**one, "run_id": ""}  # run ids are unique per run
+
+
+@pytest.mark.parametrize("jobs", ["0", "-2", "many"])
+def test_cli_rejects_a_bad_job_count(
+    jobs: str, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["run", str(scenarios_dir), "--jobs", jobs])
+    assert exit_info.value.code == 2
+    assert "--jobs" in capsys.readouterr().err
+
+
 def test_cli_exit_codes(
     tmp_path: Path, fixtures_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

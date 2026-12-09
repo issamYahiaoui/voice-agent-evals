@@ -5,8 +5,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
-import time
-from dataclasses import replace
 from pathlib import Path
 
 from voice_agent_evals.adapters.report_html import write_report
@@ -19,9 +17,20 @@ from voice_agent_evals.adapters.terminal_report import render
 from voice_agent_evals.adapters.trajectory import to_trajectory
 from voice_agent_evals.application.ports import TransportError
 from voice_agent_evals.application.run_scenario import ScenarioResult
+from voice_agent_evals.application.run_suite import RunSuite
 from voice_agent_evals.application.telemetry import Telemetry
 from voice_agent_evals.config import Settings
 from voice_agent_evals.wiring import ConfigError, build_runner, build_telemetry
+
+
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a whole number, got {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -39,6 +48,13 @@ def _parser() -> argparse.ArgumentParser:
         choices=["hook", "otel"],
         help="where tool calls come from: the agent's reports (hook) or its OpenTelemetry "
         "execute_tool spans sent to the caller over OTLP/HTTP (otel). Overrides CALLER_TOOL_CALLS",
+    )
+    run.add_argument(
+        "-j",
+        "--jobs",
+        type=_positive_int,
+        default=1,
+        help="calls to place at once (default 1). Results and their order do not change",
     )
     run.add_argument("--report", type=Path, help="write a self-contained HTML report here")
     run.add_argument(
@@ -60,19 +76,12 @@ def _parser() -> argparse.ArgumentParser:
 async def _run(
     args: argparse.Namespace, settings: Settings, telemetry: Telemetry
 ) -> list[ScenarioResult]:
+    scenarios = [load_scenario(path) for root in args.paths for path in find_scenarios(root)]
     runner = build_runner(settings, args.transport, args.tool_calls)
-    results: list[ScenarioResult] = []
     try:
-        for root in args.paths:
-            for path in find_scenarios(root):
-                started = time.perf_counter()
-                result = await runner(load_scenario(path))
-                result = replace(result, wall_time_ms=1000 * (time.perf_counter() - started))
-                telemetry.record(result)
-                results.append(result)
+        return await RunSuite(runner, args.jobs)(scenarios, on_result=telemetry.record)
     finally:
         await runner.aclose()
-    return results
 
 
 def _run_with_telemetry(args: argparse.Namespace, settings: Settings) -> list[ScenarioResult]:

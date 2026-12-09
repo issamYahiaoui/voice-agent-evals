@@ -41,6 +41,7 @@ dev = [
   "types-pyyaml>=6.0",
 ]
 agent = ["livekit-agents>=1.9,<2"]
+bot = ["uvicorn>=0.32,<1"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
