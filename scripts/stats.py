@@ -157,6 +157,7 @@ def table(stats: dict[str, Any], bench: dict[str, Any] | None) -> str:
                     f"same, through a Pipecat websocket bot on localhost, {pipe['runs']} runs",
                 )
             )
+        rows += _suite_rows(bench)
     lines = ["| | Number | How it was measured |", "|---|---|---|"]
     lines += [f"| {a} | {b} | {c} |" for a, b, c in rows]
     lines.append("")
@@ -165,6 +166,39 @@ def table(stats: dict[str, Any], bench: dict[str, Any] | None) -> str:
         "Raw results: [`bench/results.json`](bench/results.json)."
     )
     return "\n".join(lines)
+
+
+def _suite_rows(bench: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """Suite wall time placed one call at a time and `-j N` at a time, per transport."""
+    b, calls = bench["benchmarks"], bench.get("suite_calls")
+    rows: list[tuple[str, str, str]] = []
+    for transport, label in (("loopback", "loopback, monotonic clock"), ("pipecat", "Pipecat bot")):
+        one, many = b.get(f"suite_wall_time_{transport}_j1_ms"), None
+        if calls is not None:
+            many = b.get(f"suite_wall_time_{transport}_j{calls}_ms")
+        if one is None or many is None:
+            continue
+        rows.append(
+            (
+                f"Suite wall time, {label}",
+                f"`-j 1`: p50 {one['p50'] / 1000:.2f} s; `-j {calls}`: p50 "
+                f"{many['p50'] / 1000:.2f} s, p95 {many['p95'] / 1000:.2f} s",
+                f"{calls} calls of a 4 s scenario, {many['runs']} runs each",
+            )
+        )
+    return rows
+
+
+def _suite_sentence(bench: dict[str, Any]) -> str:
+    b, calls = bench["benchmarks"], bench.get("suite_calls")
+    one = b.get("suite_wall_time_pipecat_j1_ms")
+    many = b.get(f"suite_wall_time_pipecat_j{calls}_ms") if calls else None
+    if one is None or many is None:
+        return ""
+    return (
+        f" Against a Pipecat bot, `caller run -j {calls}` places {calls} calls in "
+        f"{many['p50'] / 1000:.1f} s instead of {one['p50'] / 1000:.1f} s."
+    )
 
 
 def headline(bench: dict[str, Any] | None) -> str:
@@ -187,7 +221,7 @@ def headline(bench: dict[str, Any] | None) -> str:
         [
             first + ".",
             f"A 19 s two-turn scenario runs in {run_time['p50']:.0f} ms (p50) on loopback, because "
-            "the fake agent runs on virtual time.",
+            "the fake agent runs on virtual time." + _suite_sentence(bench),
             "",
             f"Reproduce: `make bench` ({run_time['runs']} measured runs after "
             f"{bench['warmup_runs']} warm-up runs; {m['cpu']}, "
