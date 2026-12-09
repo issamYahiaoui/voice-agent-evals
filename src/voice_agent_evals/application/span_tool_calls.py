@@ -12,6 +12,7 @@ the right turn even when the exporter delivers it seconds later. Both sides must
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Callable
 
@@ -86,17 +87,24 @@ class SpanToolCalls(Transport):
         self._grace_ms = grace_ms
         self._wall_clock_ns = wall_clock_ns
         self._started = False
+        self._starting = asyncio.Lock()
 
     def clock(self) -> Clock:
         return self._inner.clock()
 
-    async def connect(self, scenario: Scenario, clock: Clock) -> CallSession:
-        if not self._started:
+    async def _ensure_started(self) -> None:
+        """Start the span source once, even when several calls connect at the same moment."""
+        async with self._starting:
+            if self._started:
+                return
             try:
                 await self._source.start()
             except OSError as error:
                 raise TransportError(str(error)) from error
             self._started = True
+
+    async def connect(self, scenario: Scenario, clock: Clock) -> CallSession:
+        await self._ensure_started()
         # The call clock's zero on the wall clock, so span start times map onto the call.
         origin = self._wall_clock_ns() - int(clock.now_ms() * 1e6)
         session = await self._inner.connect(scenario, clock)
