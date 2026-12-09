@@ -3,6 +3,19 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.9.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+### Features
+
+* caller run -j N places several calls at once ([5d3dbad](https://github.com/issamYahiaoui/voice-agent-evals/commit/5d3dbade3a361d8a23eed41752ba539eeef2230a))
+* the sample LiveKit agent takes four calls at once ([e8629e6](https://github.com/issamYahiaoui/voice-agent-evals/commit/e8629e6173474a9fdd2668b9d7021a947d5ecb0a))
+* the sample Pipecat bot gives every connection its own pipeline ([ca79a19](https://github.com/issamYahiaoui/voice-agent-evals/commit/ca79a19ccf5361f7a74930d7d346dc63b7016d50))
+
+### Bug Fixes
+
+* room for eight calls in the sample LiveKit agent ([8d6e6de](https://github.com/issamYahiaoui/voice-agent-evals/commit/8d6e6de5746a22126bf9f034cefe227f3a193d89))
+* start the span receiver once when calls connect at the same time ([5821397](https://github.com/issamYahiaoui/voice-agent-evals/commit/5821397a0e2bba9acaa735cc9a1200548d8f7a21))
+
 ## [0.8.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.7.0...v0.8.0) (2026-12-08)
 
 ### Features
