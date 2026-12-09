@@ -154,7 +154,7 @@ fake_agent:
 |---|---|---|
 | `loopback` | In-process scripted fake agent (`fake_agent:` in the scenario) | Nothing; this is for CI and for testing Caller itself |
 | `livekit` | Joins a fresh room as participant `caller`, publishes the WAV as its microphone, subscribes to the agent | Tool calls as text streams on `caller.tool_calls` (5 lines, see [`examples/livekit_agent`](examples/livekit_agent/agent.py)), or nothing but an OTLP exporter with `--tool-calls otel` |
-| `pipecat` | Websocket client to `SingleClientWebsocketServerTransport` with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
+| `pipecat` | Websocket client to Pipecat's websocket transports (FastAPI or single-client server) with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
 
 ```bash
 docker compose up        # LiveKit dev server + sample agent + the caller; writes out/report.html
@@ -173,6 +173,23 @@ async def test_order_status(caller):  # fixture from the pytest plugin
     assert result.passed, result.failures
     assert result.outcomes[1].latency_ms < 1200
 ```
+
+### Several calls at once
+
+Calls over a real transport take as long as the conversation. `caller run -j 4` (`--jobs`)
+places four calls at once; results, reports and trajectories come out in the same order as with
+`-j 1`, and on loopback they are identical.
+
+```bash
+uv run --extra pipecat --group bot python examples/pipecat_bot/bot.py scenarios/order_status.call.yaml &
+s=scenarios/order_status.call.yaml
+uv run caller run $s $s $s $s --transport pipecat -j 4   # four calls in about the time of one
+```
+
+Your agent has to take that many calls: the sample Pipecat bot gives every connection its own
+pipeline, and the sample LiveKit agent accepts four jobs. All calls share the host's CPU, so
+keep tight latency limits at `-j 1` on small runners.
+([ADR 13](docs/adr/0013-concurrent-calls.md))
 
 ### Tool calls from OpenTelemetry spans
 
@@ -251,6 +268,9 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   The cost of spans: a shared clock and a local port. ([ADR 10](docs/adr/0010-tool-calls-from-spans.md))
 - **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
+- **Concurrency in one event loop.** `-j N` runs calls side by side as tasks, not processes;
+  the caller mostly waits for 20 ms ticks, so one process keeps up with several calls. The
+  cost: they share a CPU with each other. ([ADR 13](docs/adr/0013-concurrent-calls.md))
 - **One HTML file per run** with the call audio embedded, so a CI artifact is enough to hear
   a failure. ([ADR 5](docs/adr/0005-reports.md))
 - **Results over time in Loki, not Prometheus.** A test run is a short process that exports
