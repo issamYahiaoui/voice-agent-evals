@@ -81,6 +81,7 @@ uv run caller run scenarios --report out/report.html</code></pre>
           <thead><tr><th scope="col">Assertion</th><th scope="col">In the YAML</th><th scope="col">Passes when</th></tr></thead>
           <tbody>
             <tr><td>Said</td><td><code>said: ships today</code></td><td>The agent's reply contains the text, matches a pattern, or means it (judge)</td></tr>
+            <tr><td>Said, within a word error rate</td><td><code>said: { text: order forty two ships today, max_wer: 0.4 }</code></td><td>The closest stretch of the reply differs from the text by at most that share of words</td></tr>
             <tr><td>Never said</td><td><code>never_say: [as an ai]</code></td><td>No reply in the whole call contains it</td></tr>
             <tr><td>Tool called</td><td><code>tool_called: lookup_order</code></td><td>The agent called the tool in this turn, with at least the given arguments</td></tr>
             <tr><td>Tool not called</td><td><code>tool_not_called: lookup_order</code></td><td>The agent did not call it in this turn</td></tr>
