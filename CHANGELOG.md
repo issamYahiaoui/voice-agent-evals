@@ -3,6 +3,13 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.10.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.9.0...v0.10.0) (2026-12-10)
+
+### Features
+
+* said checks that allow a word error rate ([ef70e73](https://github.com/issamYahiaoui/voice-agent-evals/commit/ef70e73f5360d7a9c74ca441992aee7eb1399a65))
+* word error rate per turn in reports, playground and telemetry ([6f3ff8e](https://github.com/issamYahiaoui/voice-agent-evals/commit/6f3ff8ec9609cd93d4bcd94a8430b4479c56557a))
+
 ## [0.9.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.8.0...v0.9.0) (2026-12-09)
 
 ### Features
