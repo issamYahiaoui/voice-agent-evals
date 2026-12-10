@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from voice_agent_evals.application.ports import Judge, Verdict
-from voice_agent_evals.domain.assertions import normalise
+from voice_agent_evals.domain.text import normalise
 
 MIN_OVERLAP = 0.6
 

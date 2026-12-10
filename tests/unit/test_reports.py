@@ -92,3 +92,13 @@ async def test_reports_say_the_agent_kept_talking_through_a_backchannel() -> Non
     html = render_report([result])
     assert "(backchannel)" in html
     assert "kept talking" in html
+
+
+async def test_reports_show_word_error_rate_per_turn() -> None:
+    result = await run_loopback(scenario("order_status"))
+    assert "WER 0.40" in render([result])
+    html = render_report([result])
+    assert '<th scope="col" class="num">WER</th>' in html
+    assert '<td class="num" data-value="0.400">0.40</td>' in html
+    no_wer = render_report([await run_loopback(scenario("barge_in"))])
+    assert ">WER</th>" not in no_wer

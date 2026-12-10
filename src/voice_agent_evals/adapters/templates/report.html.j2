@@ -107,7 +107,7 @@
     <figcaption>Turns</figcaption>
     <div class="scroll">
     <table class="data">
-      <thead><tr><th scope="col">Turn</th><th scope="col">Caller</th><th scope="col">Agent</th><th scope="col" class="num">Latency</th><th scope="col">Tools</th><th scope="col"><span class="sr">Play</span></th></tr></thead>
+      <thead><tr><th scope="col">Turn</th><th scope="col">Caller</th><th scope="col">Agent</th><th scope="col" class="num">Latency</th>{% if s.has_wer %}<th scope="col" class="num">WER</th>{% endif %}<th scope="col">Tools</th><th scope="col"><span class="sr">Play</span></th></tr></thead>
       <tbody>
       {% for o in r.outcomes %}
       {% if o.caller is not none or o.transcript %}
@@ -116,6 +116,7 @@
         <td dir="auto">{{ r.scenario.turns[o.index].transcript if o.index >= 0 else '' }}{% if o.caller is not none and o.caller.barge_in %} <em>({{ 'backchannel' if r.scenario.turns[o.index].barge_in.keeps_talking else 'cuts in' }})</em>{% endif %}{% if o.caller is not none and o.caller.silent %} <em>(stays silent up to {{ '%.1f' % (r.scenario.turns[o.index].silence_ms / 1000) }} s)</em>{% endif %}</td>
         <td dir="auto">{{ o.transcript or '—' }}</td>
         <td class="nowrap num" data-value="{{ '%.0f' % o.latency_ms if o.latency_ms is not none else '' }}">{{ '%.0f ms' % o.latency_ms if o.latency_ms is not none else '—' }}{% if r.kept_talking(o) %}<br><span class="meta">kept talking</span>{% elif r.stopped_in_ms(o) is not none %}<br><span class="meta">stopped in {{ '%.0f' % r.stopped_in_ms(o) }} ms</span>{% endif %}</td>
+        {% if s.has_wer %}{% set wer = r.wer(o) %}<td class="num" data-value="{{ '%.3f' % wer if wer is not none else '' }}">{{ '%.2f' % wer if wer is not none else '—' }}</td>{% endif %}
         <td>{% for c in o.tool_calls %}<code>{{ c.name }}({{ c.arguments | tojson }})</code><br>{% endfor %}</td>
         <td class="act"><button class="seek" type="button" aria-label="Play turn {{ 'greeting' if o.index < 0 else o.index + 1 }}" title="Play from here" data-t="{{ '%.3f' % ((o.caller.start_ms if o.caller is not none else o.window_start_ms) / 1000) }}"></button></td>
       </tr>

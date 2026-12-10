@@ -42,6 +42,7 @@ class TurnOut(BaseModel):
     said: str
     tools: list[str]
     stopped_in_ms: float | None
+    wer: float | None = None
 
 
 class PlaygroundResult(BaseModel):
@@ -79,6 +80,7 @@ def _to_output(result: ScenarioResult) -> PlaygroundResult:
                 said=o.transcript,
                 tools=[c.name for c in o.tool_calls],
                 stopped_in_ms=result.stopped_in_ms(o),
+                wer=result.wer(o),
             )
             for o in result.outcomes
         ],

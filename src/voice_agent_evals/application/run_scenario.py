@@ -52,6 +52,11 @@ class ScenarioResult:
         past = outcome.talked_past_caller_ms
         return barge is not None and barge.keeps_talking and past is not None and past > 0
 
+    def wer(self, outcome: TurnOutcome) -> float | None:
+        """The worst word error rate of the turn's `said` checks that have `max_wer`."""
+        rates = [a.wer for a in self.assertions if a.turn == outcome.index and a.wer is not None]
+        return max(rates, default=None)
+
     def stopped_in_ms(self, outcome: TurnOutcome) -> float | None:
         """How fast the agent went quiet after a cut-in, or None if it never had to stop."""
         return None if self.kept_talking(outcome) else outcome.barge_in_reaction_ms

@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 3,010 lines of Python (+ 144 CSS, 153 JavaScript, 161 Jinja) | `scc src` |
-| Test code | 1,571 lines of Python | `scc tests` |
-| Tests | 158 (91.8% line coverage, suite runs in 100.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 3,092 lines of Python (+ 144 CSS, 153 JavaScript, 162 Jinja) | `scc src` |
+| Test code | 1,700 lines of Python | `scc tests` |
+| Tests | 189 (92.1% line coverage, suite runs in 129.8 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 149.68 ms, p95 204.6 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `9fb50d16eab1`, 2026-12-09 |
 | Latency measurement error, loopback | p50 0.84 ms, p95 1.32 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -109,9 +109,27 @@ turns:
       - respond_within_ms: 7000
 ```
 
-Assertions: `said` (text, regex, or meaning via a judge), `never_said` (per turn, or
-`never_say` for the whole call), `tool_called` with an argument subset, `tool_not_called`,
-`respond_within_ms`, and `barge_in`.
+Assertions: `said` (text, text within a word error rate, regex, or meaning via a judge),
+`never_said` (per turn, or `never_say` for the whole call), `tool_called` with an argument
+subset, `tool_not_called`, `respond_within_ms`, and `barge_in`.
+
+### Word error rate for real speech-to-text
+
+With a real agent the transcript comes from a speech-to-text model, and "forty two" may come
+back as "42". Give `said` a `max_wer` and the text no longer has to appear word for word:
+
+```yaml
+    expect:
+      - said: { text: order forty two ships today, max_wer: 0.4 }
+```
+
+The check finds the stretch of the reply closest to the text and counts the words that differ
+(substituted, missing or extra) against the number of words in the text: "order 42 ships
+today" is two of five words, a rate of 0.40. Words before and after the stretch do not count,
+and case, punctuation, Arabic diacritics and tatweel are ignored as in a plain `said`. The
+terminal report prints the rate per turn, and the HTML report and the playground add a WER
+column. Use a phrase of five words or more: with two words the only rates are 0, 0.5 and 1.
+([ADR 14](docs/adr/0014-word-error-rate.md))
 
 ### Backchannels the agent should talk through
 
@@ -268,6 +286,10 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   with a small JSON message ([ADR 4](docs/adr/0004-tool-calls-and-trajectories.md)), or the
   caller reads the `execute_tool` spans they already export, matched to the call by trace.
   The cost of spans: a shared clock and a local port. ([ADR 10](docs/adr/0010-tool-calls-from-spans.md))
+- **Word error rate over a window, not the whole reply.** A `said` text with `max_wer` is
+  compared with the closest run of words in the reply, so a long answer is not penalised for
+  saying more. Letter variants and digits count as errors; the limit says how many to accept.
+  ([ADR 14](docs/adr/0014-word-error-rate.md))
 - **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
 - **Concurrency in one event loop.** `-j N` runs calls side by side as tasks, not processes;

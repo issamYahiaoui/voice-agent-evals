@@ -147,6 +147,9 @@ class OtelTelemetry(Telemetry):
         stopped_in = result.stopped_in_ms(outcome)
         if stopped_in is not None:
             attributes["caller.turn.barge_in_reaction_ms"] = stopped_in
+        wer = result.wer(outcome)
+        if wer is not None:
+            attributes["caller.turn.word_error_rate"] = wer
         if self._capture_content and outcome.transcript:
             attributes["caller.turn.transcript"] = outcome.transcript
         return attributes

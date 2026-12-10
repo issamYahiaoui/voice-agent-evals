@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from voice_agent_evals.domain.assertions import (
@@ -120,3 +122,54 @@ def test_barge_in_needs_a_limit_or_keeps_talking() -> None:
         BargeIn(1000)
     with pytest.raises(ValueError, match="exactly one"):
         BargeIn(1000, 400, keeps_talking=True)
+
+
+def test_said_within_wer_passes_on_a_close_enough_transcript() -> None:
+    result = check_said(
+        Said(text="order forty two ships today", max_wer=0.4),
+        outcome("Sure. Order 42 ships today, on Friday."),
+    )
+    assert result.passed
+    assert result.wer == pytest.approx(0.4)
+    assert "closest was 'order 42 ships today', WER 0.40 (2 of 5 words wrong)" in result.message
+
+
+def test_said_within_wer_fails_over_the_limit() -> None:
+    result = check_said(
+        Said(text="order forty two ships today", max_wer=0.2), outcome("order 42 ships today")
+    )
+    assert not result.passed
+    assert result.wer == pytest.approx(0.4)
+    assert "within WER 0.20" in result.message
+
+
+def test_said_within_wer_in_arabic() -> None:
+    said = Said(text="يصل يوم الجمعة", max_wer=0.34)
+    close = check_said(said, outcome("طلبك رقم 42 يصل يوم الجمعه."))
+    assert close.passed
+    assert close.wer == pytest.approx(1 / 3)
+    far = check_said(said, outcome("طلبك رقم 42 في الطريق"))
+    assert not far.passed
+
+
+def test_said_within_wer_on_silence_fails() -> None:
+    result = check_said(Said(text="still there", max_wer=0.5), outcome(""))
+    assert not result.passed
+    assert "closest was nothing, WER 1.00" in result.message
+
+
+def test_plain_said_has_no_wer() -> None:
+    assert check_said(Said(text="ships today"), outcome("ships today")).wer is None
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"pattern": "x", "max_wer": 0.2}, "only to a said text"),
+        ({"text": "x", "max_wer": 1.5}, "between 0 and 1"),
+        ({"text": "x", "max_wer": -0.1}, "between 0 and 1"),
+    ],
+)
+def test_max_wer_needs_text_and_a_rate(fields: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        Said(**fields)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
 from opentelemetry.sdk._logs import ReadableLogRecord
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -81,6 +82,9 @@ async def test_one_span_one_event_per_assertion_and_per_turn() -> None:
         assert event["caller.turn.index"] == outcome.index
         assert event["caller.turn.reply_latency_ms"] == outcome.latency_ms
         assert "caller.turn.transcript" not in event
+    first, second = (dict(r.log_record.attributes or {}) for r in turns)
+    assert first["caller.turn.word_error_rate"] == pytest.approx(0.4)
+    assert "caller.turn.word_error_rate" not in second
 
 
 async def test_failed_assertion_is_labelled_fail_and_marks_the_span() -> None:
