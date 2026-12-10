@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from voice_agent_evals.adapters.wav import read_wav
 from voice_agent_evals.domain import scenario as d
 from voice_agent_evals.domain.audio import SAMPLE_RATE, AudioClip
+from voice_agent_evals.domain.text import words
 
 
 class _Model(BaseModel):
@@ -25,11 +26,14 @@ class SaidSpec(_Model):
     text: str | None = None
     pattern: str | None = None
     meaning: str | None = None
+    max_wer: float | None = Field(default=None, ge=0, le=1)
 
     @model_validator(mode="after")
     def _exactly_one(self) -> SaidSpec:
         if sum(v is not None for v in (self.text, self.pattern, self.meaning)) != 1:
             raise ValueError("give exactly one of text, pattern, meaning")
+        if self.max_wer is not None and not words(self.text or ""):
+            raise ValueError("max_wer needs a text with at least one word")
         return self
 
 
@@ -153,7 +157,7 @@ def _never_said(spec: str | NeverSaidSpec) -> d.NeverSaid:
 def _said(spec: str | SaidSpec) -> d.Said:
     if isinstance(spec, str):
         return d.Said(text=spec)
-    return d.Said(text=spec.text, pattern=spec.pattern, meaning=spec.meaning)
+    return d.Said(spec.text, spec.pattern, spec.meaning, spec.max_wer)
 
 
 def _tool_called(spec: str | ToolSpec) -> d.ToolCalled:

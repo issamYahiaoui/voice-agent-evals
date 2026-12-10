@@ -77,6 +77,20 @@ def test_backchannel_barge_in_is_parsed(scenarios_dir: Path) -> None:
         ),
         ("name: x\nturns:\n  - silence_ms: 0\n", "silence_ms"),
         (
+            "name: x\nturns:\n  - audio: AUDIO\n    expect:\n"
+            "      - said: {pattern: x, max_wer: 0.2}\n",
+            "max_wer needs a text with at least one word",
+        ),
+        (
+            "name: x\nturns:\n  - audio: AUDIO\n    expect:\n"
+            "      - said: {text: '?', max_wer: 0.2}\n",
+            "max_wer needs a text with at least one word",
+        ),
+        (
+            "name: x\nturns:\n  - audio: AUDIO\n    expect:\n      - said: {text: a, max_wer: 2}\n",
+            "less than or equal to 1",
+        ),
+        (
             "name: x\nturns:\n  - audio: AUDIO\n    barge_in: {after_ms: 1}\n",
             "exactly one of stop_within_ms, keeps_talking",
         ),
@@ -117,3 +131,8 @@ def test_find_scenarios_only_picks_call_files(scenarios_dir: Path) -> None:
     names = [p.name for p in find_scenarios(scenarios_dir)]
     assert "order_status.call.yaml" in names
     assert all(n.endswith(".call.yaml") for n in names)
+
+
+def test_said_with_max_wer_is_parsed(scenarios_dir: Path) -> None:
+    s = load_scenario(scenarios_dir / "order_status.call.yaml")
+    assert Said("order forty two ships today", max_wer=0.4) in s.turns[0].expectations

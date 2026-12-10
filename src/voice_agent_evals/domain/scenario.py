@@ -10,11 +10,23 @@ from voice_agent_evals.domain.audio import AudioClip
 
 @dataclass(frozen=True, slots=True)
 class Said:
-    """The agent's reply contains `text`, matches `pattern`, or means `meaning` (judge)."""
+    """The agent's reply contains `text`, matches `pattern`, or means `meaning` (judge).
+
+    With `max_wer`, `text` need not appear word for word: the closest stretch of the reply
+    may differ from it by up to that word error rate (0.2 allows one word in five wrong)."""
 
     text: str | None = None
     pattern: str | None = None
     meaning: str | None = None
+    max_wer: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.max_wer is None:
+            return
+        if self.text is None:
+            raise ValueError("max_wer applies only to a said text")
+        if not 0 <= self.max_wer <= 1:
+            raise ValueError("max_wer must be between 0 and 1")
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,7 +7,6 @@ decided here.
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,6 +19,8 @@ from voice_agent_evals.domain.scenario import (
     ToolCalled,
     ToolNotCalled,
 )
+from voice_agent_evals.domain.text import normalise
+from voice_agent_evals.domain.wer import closest_match
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,17 +29,8 @@ class AssertionResult:
     kind: str
     passed: bool
     message: str
-
-
-def normalise(text: str) -> str:
-    """Lower case, no diacritics or tatweel, punctuation as spaces, single spaces."""
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    kept = "".join(
-        " " if unicodedata.category(c).startswith("P") else c
-        for c in decomposed
-        if not unicodedata.combining(c) and c != "ـ"
-    )
-    return " ".join(kept.split())
+    wer: float | None = None
+    """Word error rate of the closest match, for a `said` check with `max_wer`."""
 
 
 def _contains(transcript: str, text: str) -> bool:
@@ -47,6 +39,8 @@ def _contains(transcript: str, text: str) -> bool:
 
 def check_said(expect: Said, outcome: TurnOutcome) -> AssertionResult:
     heard = outcome.transcript
+    if expect.text is not None and expect.max_wer is not None:
+        return _check_said_within_wer(expect.text, expect.max_wer, outcome)
     if expect.text is not None:
         ok = _contains(heard, expect.text)
         return AssertionResult(outcome.index, "said", ok, f"expected {expect.text!r} in {heard!r}")
@@ -56,6 +50,16 @@ def check_said(expect: Said, outcome: TurnOutcome) -> AssertionResult:
             outcome.index, "said", ok, f"expected /{expect.pattern}/ to match {heard!r}"
         )
     raise ValueError("Said needs text or pattern here; meaning is judged elsewhere")
+
+
+def _check_said_within_wer(text: str, limit: float, outcome: TurnOutcome) -> AssertionResult:
+    match = closest_match(text, outcome.transcript)
+    closest = repr(match.heard) if match.heard else "nothing"
+    message = (
+        f"expected {text!r} within WER {limit:.2f}; closest was {closest}, "
+        f"WER {match.wer:.2f} ({match.errors} of {match.reference_words} words wrong)"
+    )
+    return AssertionResult(outcome.index, "said", match.wer <= limit, message, match.wer)
 
 
 def check_never_said(expect: NeverSaid, outcome: TurnOutcome) -> AssertionResult:
