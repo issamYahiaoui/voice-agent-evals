@@ -10,6 +10,8 @@ turns:
     expect:
       - tool_called: { name: lookup_order, arguments: { order_id: "42" } }
       - said: يصل يوم الجمعة
+      # The reply has the digits 42 where these seven words spell the number: WER 2/7.
+      - said: { text: طلبك رقم اثنين وأربعين يصل يوم الجمعة, max_wer: 0.3 }
       - respond_within_ms: 1500
   - audio: ../fixtures/audio/ar_thanks.wav
     transcript: شكرا جزيلا، مع السلامة.

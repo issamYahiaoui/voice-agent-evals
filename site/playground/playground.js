@@ -84,14 +84,18 @@ function cell(text, className) {
 const ms = (value) => (value === null || value === undefined ? "—" : `${Math.round(value)} ms`);
 
 const HEADS = [["Turn"], ["Reply latency", "num"], ["Agent said"], ["Tools"], ["Stopped in", "num"]];
+const WER_HEAD = ["WER", "num"];
+const rate = (value) => (value === null || value === undefined ? "—" : value.toFixed(2));
 
 // A fresh table per run, so ink.table wires its sort buttons once per table.
 function showTurns(turns) {
   const table = document.createElement("table");
   table.className = "data";
   table.id = "turns";
+  // The WER column appears only when a said check in the scenario sets max_wer.
+  const hasWer = turns.some((t) => t.wer !== null && t.wer !== undefined);
   const head = table.createTHead().insertRow();
-  for (const [label, className] of HEADS) {
+  for (const [label, className] of hasWer ? [...HEADS, WER_HEAD] : HEADS) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = label;
@@ -108,6 +112,7 @@ function showTurns(turns) {
       cell(t.tools.join(", ") || "—"),
       cell(ms(t.stopped_in_ms), "num"),
     );
+    if (hasWer) tr.append(cell(rate(t.wer), "num"));
   }
   $("turns-wrap").replaceChildren(table);
   window.ink?.table(table);

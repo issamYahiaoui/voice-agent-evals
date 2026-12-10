@@ -31,7 +31,9 @@ async def test_bundled_scenario_passes_with_report_and_turns(root: Path) -> None
     assert out["ok"]
     assert out["passed"]
     assert out["name"] == "order-status"
-    assert len(out["assertions"]) == 9
+    assert len(out["assertions"]) == 10
+    assert out["turns"][1]["wer"] == pytest.approx(0.4)
+    assert out["turns"][2]["wer"] is None
     assert [t["turn"] for t in out["turns"]] == ["greeting", "turn 1", "turn 2"]
     assert out["turns"][1]["tools"] == ["lookup_order"]
     assert out["turns"][1]["latency_ms"] == pytest.approx(1000, abs=60)
@@ -70,3 +72,11 @@ async def test_bad_input_returns_a_readable_error(root: Path, text: str, error: 
     assert not out["ok"]
     assert error in out["error"]
     assert str(root) not in out["error"]
+
+
+async def test_a_tighter_word_error_rate_fails(root: Path) -> None:
+    strict = scenario_text("order_status").replace("max_wer: 0.4", "max_wer: 0.2")
+    out = await run(strict, root)
+    [failed] = [a for a in out["assertions"] if not a["passed"]]
+    assert failed["kind"] == "said"
+    assert "WER 0.40" in failed["message"]

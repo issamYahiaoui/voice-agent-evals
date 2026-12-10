@@ -12,6 +12,8 @@ turns:
     expect:
       - tool_called: { name: lookup_order, arguments: { order_id: "42" } }
       - said: ships today
+      # A speech-to-text model may write "42" for "forty two": two of five words differ.
+      - said: { text: order forty two ships today, max_wer: 0.4 }
       - said: { meaning: order 42 ships today }
       - respond_within_ms: 1500
   - audio: ../fixtures/audio/en_thanks.wav

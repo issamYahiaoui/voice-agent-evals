@@ -145,6 +145,6 @@ def test_cli_sends_telemetry_to_the_collector(
                         }
                     )
     evaluations = [e for e in events if e["event"] == "gen_ai.evaluation.result"]
-    assert len(evaluations) == 9
+    assert len(evaluations) == 10
     assert {e["label"] for e in evaluations} == {"pass"}
     assert {e["commit"] for e in events} == {"e2e1"}

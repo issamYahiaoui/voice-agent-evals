@@ -114,6 +114,7 @@ def render_report(
                 "width": width,
                 "duration_s": result.log.duration_ms / 1000.0,
                 "failed_turns": {a.turn for a in result.failures},
+                "has_wer": any(a.wer is not None for a in result.assertions),
             }
         )
     template = _environment().get_template("report.html.j2")

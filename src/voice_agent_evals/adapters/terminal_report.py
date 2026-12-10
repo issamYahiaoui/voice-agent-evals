@@ -22,6 +22,8 @@ def _turn_line(result: ScenarioResult, index: int, color: bool) -> str:
     stop = f"  stopped in {stopped_in:.0f} ms" if stopped_in is not None else ""
     if result.kept_talking(outcome):
         stop = "  kept talking"
+    wer = result.wer(outcome)
+    stop += f"  WER {wer:.2f}" if wer is not None else ""
     said = outcome.transcript or "—"
     extra = _paint(f"  [{tools}]", DIM, color) if tools else ""
     return f"    {label:<9} {latency}  {said[:70]}{extra}{stop}"
