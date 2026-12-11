@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from voice_agent_evals.adapters.scenario_yaml import load_scenario
 from voice_agent_evals.cli import main
 
 
@@ -148,3 +149,36 @@ def test_cli_sends_telemetry_to_the_collector(
     assert len(evaluations) == 10
     assert {e["label"] for e in evaluations} == {"pass"}
     assert {e["commit"] for e in events} == {"e2e1"}
+
+
+def test_cli_records_a_loopback_call_into_a_draft_that_loads(
+    tmp_path: Path, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = scenarios_dir / "order_status.call.yaml"
+    args = ["record", "--transport", "loopback", "--from", str(source), "--name", "drafted"]
+    code = main([*args, "--out", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "agent:  order 42 ships today and arrives friday." in out
+    assert "(2 turns)" in out
+    drafted = load_scenario(tmp_path / "drafted.call.yaml")
+    assert [t.audio_path for t in drafted.turns] == [
+        str(tmp_path / "drafted" / "turn_01.wav"),
+        str(tmp_path / "drafted" / "turn_02.wav"),
+    ]
+    assert main([*args, "--out", str(tmp_path)]) == 2
+    assert "--force" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--transport", "livekit"], "needs --room"),
+        (["--transport", "loopback"], "needs --from"),
+    ],
+)
+def test_cli_record_explains_missing_options(
+    args: list[str], message: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["record", *args, "--name", "x", "--out", str(tmp_path)]) == 2
+    assert message in capsys.readouterr().err
