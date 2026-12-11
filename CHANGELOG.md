@@ -3,6 +3,13 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.11.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+### Features
+
+* caller record writes a draft scenario from a LiveKit call ([6176376](https://github.com/issamYahiaoui/voice-agent-evals/commit/61763763e0966fcc388e12a3db41ce95d0328158))
+* split a recorded call into caller turns with the agent's replies ([ad49c0b](https://github.com/issamYahiaoui/voice-agent-evals/commit/ad49c0be89f0867370940ceec829db3a1f17e924))
+
 ## [0.10.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.9.0...v0.10.0) (2026-12-10)
 
 ### Features
