@@ -1,4 +1,5 @@
-"""`caller run <path>`: run scenarios, print a terminal report, optionally write HTML."""
+"""`caller run <path>`: run scenarios, print a terminal report, optionally write HTML.
+`caller record`: see `cli_record`."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import asyncio
 import sys
 from pathlib import Path
 
+from voice_agent_evals import cli_record
 from voice_agent_evals.adapters.report_html import write_report
 from voice_agent_evals.adapters.scenario_yaml import (
     ScenarioFileError,
@@ -70,6 +72,7 @@ def _parser() -> argparse.ArgumentParser:
         default="",
         help="agent name on telemetry spans (default: the transport name)",
     )
+    cli_record.add_parser(sub)
     return parser
 
 
@@ -96,6 +99,8 @@ def _run_with_telemetry(args: argparse.Namespace, settings: Settings) -> list[Sc
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "record":
+        return cli_record.run(args)
     settings = Settings()
     args.commit = args.commit or settings.commit
     try:

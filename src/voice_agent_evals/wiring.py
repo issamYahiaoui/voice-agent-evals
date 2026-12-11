@@ -12,10 +12,11 @@ from voice_agent_evals.adapters.openai_compatible import (
     OpenAICompatibleSpeechToText,
 )
 from voice_agent_evals.adapters.tone_speech import ToneSpeechToText
-from voice_agent_evals.application.ports import Judge, SpeechToText, Transport
+from voice_agent_evals.application.ports import CallListener, Judge, SpeechToText, Transport
 from voice_agent_evals.application.run_scenario import RunScenario
 from voice_agent_evals.application.telemetry import NoTelemetry, Telemetry
 from voice_agent_evals.config import Settings, ToolCallsFrom, TransportName
+from voice_agent_evals.domain.scenario import Scenario
 
 
 class ConfigError(ValueError):
@@ -88,6 +89,38 @@ def build_runner(
     if (tool_calls or settings.tool_calls) == "otel":
         built = build_span_tool_calls(settings, built)
     return RunScenario(built, build_stt(settings), build_judge(settings))
+
+
+def build_listener(
+    settings: Settings,
+    *,
+    room: str | None = None,
+    caller_identity: str | None = None,
+    scenario: Scenario | None = None,
+    max_duration_s: float = 600.0,
+) -> CallListener:
+    """A LiveKit room to listen in on, or, with a scenario, a loopback call placed in-process."""
+    if scenario is not None:
+        from voice_agent_evals.adapters.placed_call_listener import PlacedCallListener
+
+        return PlacedCallListener(LoopbackTransport(), scenario)
+    if not room:
+        raise ConfigError("recording over LiveKit needs --room")
+    try:
+        from voice_agent_evals.adapters.livekit_listener import LiveKitListener
+    except ImportError as error:
+        raise ConfigError(
+            "recording over LiveKit needs the livekit extra: "
+            "pip install 'voice-agent-evals[livekit]'"
+        ) from error
+    return LiveKitListener(
+        settings.livekit_url,
+        settings.livekit_api_key,
+        settings.livekit_api_secret.get_secret_value(),
+        room,
+        caller_identity=caller_identity,
+        max_duration_s=max_duration_s,
+    )
 
 
 def collector_reachable(endpoint: str, timeout_s: float = 0.3) -> bool:

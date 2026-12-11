@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from voice_agent_evals.domain.audio import AudioClip
 from voice_agent_evals.domain.call import TimedFrame, ToolCall
+from voice_agent_evals.domain.recording import RecordedAudio
 from voice_agent_evals.domain.scenario import Scenario
 from voice_agent_evals.domain.spans import Span
 
@@ -63,6 +65,14 @@ class Transport(ABC):
 
     async def aclose(self) -> None:  # noqa: B027  # optional hook, a no-op by default
         """Release anything kept between calls. Nothing by default."""
+
+
+class CallListener(ABC):
+    """Listens to a call between a caller and an agent without taking part in it."""
+
+    @abstractmethod
+    async def record(self, stop: asyncio.Event) -> RecordedAudio:
+        """Record both sides until the call ends or `stop` is set."""
 
 
 class SpanSource(ABC):

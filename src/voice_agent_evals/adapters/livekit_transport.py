@@ -143,8 +143,12 @@ class LiveKitTransport(Transport):
             .to_jwt()
         )
 
+    def room_name(self, scenario: Scenario) -> str:
+        """A fresh room per call, named after the scenario so it is easy to find on the server."""
+        return f"caller-{scenario.name}-{uuid.uuid4().hex[:8]}"
+
     async def connect(self, scenario: Scenario, clock: Clock) -> CallSession:
-        room_name = f"caller-{scenario.name}-{uuid.uuid4().hex[:8]}"
+        room_name = self.room_name(scenario)
         lkapi = api.LiveKitAPI(self._url.replace("ws", "http", 1), self._key, self._secret)
         if self._agent_name:
             await lkapi.agent_dispatch.create_dispatch(
