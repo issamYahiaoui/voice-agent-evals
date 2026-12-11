@@ -104,6 +104,7 @@ uv run caller run scenarios --report out/report.html</code></pre>
         <li><strong>pipecat</strong>: talks to a Pipecat bot over its websocket transport with the protobuf serializer.</li>
       </ul>
       <p><code>caller run -j 4</code> places four calls at once, with the same results in the same order as one at a time.</p>
+      <p><code>caller record --room &lt;room&gt; --name &lt;name&gt;</code> listens in on a real LiveKit call as a hidden participant and writes a draft scenario: one WAV per caller turn, the transcripts, and what the agent answered, to review before committing.</p>
       <p>The <a href="report.html">latest report</a> is the bundled scenarios run on the loopback fake at this commit: a timeline of who spoke when, the call audio, transcripts, latencies and every assertion.</p>
     </div>
   </section>

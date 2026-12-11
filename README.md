@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 3,092 lines of Python (+ 144 CSS, 153 JavaScript, 162 Jinja) | `scc src` |
-| Test code | 1,700 lines of Python | `scc tests` |
-| Tests | 189 (92.1% line coverage, suite runs in 129.8 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 3,627 lines of Python (+ 144 CSS, 153 JavaScript, 162 Jinja) | `scc src` |
+| Test code | 1,930 lines of Python | `scc tests` |
+| Tests | 219 (90.2% line coverage, suite runs in 114.6 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 149.68 ms, p95 204.6 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `9fb50d16eab1`, 2026-12-09 |
 | Latency measurement error, loopback | p50 0.84 ms, p95 1.32 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -194,6 +194,45 @@ async def test_order_status(caller):  # fixture from the pytest plugin
     assert result.outcomes[1].latency_ms < 1200
 ```
 
+### Recording a scenario from a real call
+
+Writing scenarios by hand is slow. `caller record` listens in on one real call in a LiveKit room
+and writes a draft: one WAV per caller utterance and a `.call.yaml` that plays them back.
+
+```bash
+CALLER_STT=openai uv run caller record --room support-call-17 --name refund-request
+# ... someone calls the agent in that room; recording ends when the caller hangs up (or Ctrl-C)
+uv run caller run scenarios/refund-request.call.yaml --transport livekit
+```
+
+The recorder joins as a hidden participant that publishes nothing, so neither the caller nor the
+agent sees it. The agent is the participant LiveKit marks as an agent; the caller is
+`--caller-identity`, or the first other participant with a microphone. A caller utterance ends
+after 700 ms of silence, and each WAV keeps 100 ms of quiet on either side. The draft has, per
+turn:
+
+- `transcript`: what the speech-to-text heard the caller say;
+- `said: { text: <what the agent answered>, max_wer: 0.3 }`;
+- `respond_within_ms`: the measured reply latency plus half again (at least 200 ms more), rounded
+  up to 100 ms;
+- `barge_in` when the caller cut in, with `stop_within_ms` measured the same way, or
+  `keeps_talking: true` when the agent talked through it.
+
+It is a draft: listen to each WAV, fix the transcripts, keep the checks that matter and delete
+the rest. Tool calls are not recorded; add `tool_called` checks by hand. The caller's
+microphone should cancel echo, or the agent's voice leaks into the caller's fixtures. Transcripts
+need a real speech-to-text model (`CALLER_STT=openai`); the tone fake only reads tone speech.
+
+To try it without a server, `--transport loopback --from <scenario>` records the call that
+scenario places against its scripted fake agent:
+
+```bash
+uv run caller record --transport loopback --from scenarios/order_status.call.yaml \
+  --name order-status-recorded --out out/drafts
+```
+
+([ADR 15](docs/adr/0015-recording-calls.md))
+
 ### Several calls at once
 
 Calls over a real transport take as long as the conversation. `caller run -j 4` (`--jobs`)
@@ -272,7 +311,8 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
 
 - **Recorded callers, not synthesised ones.** The caller audio is the same bytes on every run,
   so a change in the result is a change in the agent. The cost: changing what a caller says
-  means recording a new fixture ([`scripts/make_fixtures.sh`](scripts/make_fixtures.sh)).
+  means recording a new fixture (`caller record`, or [`scripts/make_fixtures.sh`](scripts/make_fixtures.sh)
+  for synthetic ones).
 - **A fake agent that speaks in tones.** The loopback agent encodes its text as DTMF-like tone
   pairs, which a tone decoder reads back exactly, including through Opus in a LiveKit room.
   CI checks real text without a speech model. Fake speech is slow (80 ms per character).
@@ -290,6 +330,10 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   compared with the closest run of words in the reply, so a long answer is not penalised for
   saying more. Letter variants and digits count as errors; the limit says how many to accept.
   ([ADR 14](docs/adr/0014-word-error-rate.md))
+- **Recording listens; it does not join the conversation.** `caller record` is a hidden
+  LiveKit participant that only subscribes, so the call it records is the call that would have
+  happened anyway. The cost: it needs a LiveKit room, and limits drafted from one call are a
+  guess with headroom, not a measurement. ([ADR 15](docs/adr/0015-recording-calls.md))
 - **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
 - **Concurrency in one event loop.** `-j N` runs calls side by side as tasks, not processes;
