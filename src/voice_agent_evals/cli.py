@@ -1,5 +1,6 @@
-"""`caller run <path>`: run scenarios, print a terminal report, optionally write HTML.
-`caller record`: see `cli_record`."""
+"""`caller run <path>`: run scenarios, print a terminal report, optionally write HTML and a
+results file, optionally compare with an earlier results file. `caller record`: see
+`cli_record`."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from voice_agent_evals import cli_record
 from voice_agent_evals.adapters.report_html import write_report
+from voice_agent_evals.adapters.results_json import BaselineFileError, read_baseline, write_results
 from voice_agent_evals.adapters.scenario_yaml import (
     ScenarioFileError,
     find_scenarios,
@@ -22,6 +24,7 @@ from voice_agent_evals.application.run_scenario import ScenarioResult
 from voice_agent_evals.application.run_suite import RunSuite
 from voice_agent_evals.application.telemetry import Telemetry
 from voice_agent_evals.config import Settings
+from voice_agent_evals.domain.baseline import BaselineDiff, ScenarioRecord, compare
 from voice_agent_evals.wiring import ConfigError, build_runner, build_telemetry
 
 
@@ -32,6 +35,16 @@ def _positive_int(text: str) -> int:
         raise argparse.ArgumentTypeError(f"expected a whole number, got {text!r}") from None
     if value < 1:
         raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
+def _milliseconds(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected milliseconds, got {text!r}") from None
+    if not value >= 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, got {text}")
     return value
 
 
@@ -61,6 +74,23 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--report", type=Path, help="write a self-contained HTML report here")
     run.add_argument(
         "--trajectories", type=Path, help="write one C1 trajectory JSON per scenario here"
+    )
+    run.add_argument(
+        "--results",
+        type=Path,
+        help="write per-turn latencies and transcripts as JSON here, to compare a later run with",
+    )
+    run.add_argument(
+        "--baseline",
+        type=Path,
+        help="a results file from an earlier run: mark turns whose latency or transcript changed",
+    )
+    run.add_argument(
+        "--latency-threshold",
+        type=_milliseconds,
+        default=100.0,
+        metavar="MS",
+        help="with --baseline, the latency change in ms that counts as a change (default 100)",
     )
     run.add_argument(
         "--commit",
@@ -97,6 +127,14 @@ def _run_with_telemetry(args: argparse.Namespace, settings: Settings) -> list[Sc
         telemetry.shutdown()
 
 
+def _compare(
+    results: list[ScenarioResult], baseline: list[ScenarioRecord] | None, threshold_ms: float
+) -> BaselineDiff | None:
+    if baseline is None:
+        return None
+    return compare([r.record() for r in results], baseline, threshold_ms)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "record":
@@ -104,17 +142,24 @@ def main(argv: list[str] | None = None) -> int:
     settings = Settings()
     args.commit = args.commit or settings.commit
     try:
+        baseline, baseline_commit = read_baseline(args.baseline) if args.baseline else (None, "")
         results = _run_with_telemetry(args, settings)
-    except (ScenarioFileError, TransportError, ConfigError) as error:
+    except (ScenarioFileError, TransportError, ConfigError, BaselineFileError) as error:
         print(f"caller: {error}", file=sys.stderr)
         return 2
     if not results:
         print("caller: no *.call.yaml scenarios found", file=sys.stderr)
         return 2
-    print(render(results, color=sys.stdout.isatty()))
+    diff = _compare(results, baseline, args.latency_threshold)
+    print(render(results, color=sys.stdout.isatty(), diff=diff))
     if args.report:
-        write_report(args.report, results, commit=args.commit)
+        write_report(
+            args.report, results, commit=args.commit, diff=diff, baseline_commit=baseline_commit
+        )
         print(f"report: {args.report}")
+    if args.results:
+        write_results(args.results, results, commit=args.commit)
+        print(f"results: {args.results}")
     if args.trajectories:
         args.trajectories.mkdir(parents=True, exist_ok=True)
         for result in results:

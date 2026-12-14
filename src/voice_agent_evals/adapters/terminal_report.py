@@ -5,8 +5,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from voice_agent_evals.application.run_scenario import ScenarioResult
+from voice_agent_evals.domain.baseline import BaselineDiff, TurnChange
 
-GREEN, RED, DIM, BOLD, RESET = "\033[32m", "\033[31m", "\033[2m", "\033[1m", "\033[0m"
+GREEN, RED, YELLOW, DIM, BOLD, RESET = (
+    "\033[32m",
+    "\033[31m",
+    "\033[33m",
+    "\033[2m",
+    "\033[1m",
+    "\033[0m",
+)
 
 
 def _paint(text: str, code: str, color: bool) -> str:
@@ -29,7 +37,23 @@ def _turn_line(result: ScenarioResult, index: int, color: bool) -> str:
     return f"    {label:<9} {latency}  {said[:70]}{extra}{stop}"
 
 
-def render(results: Sequence[ScenarioResult], color: bool = False) -> str:
+def _change_lines(change: TurnChange, color: bool) -> list[str]:
+    lines: list[str] = []
+    if change.latency_changed:
+        before = (
+            f"{change.baseline_latency_ms:.0f} ms"
+            if change.baseline_latency_ms is not None
+            else "—"
+        )
+        lines.append(f"      ~ latency {change.describe_latency()} vs baseline ({before})")
+    if change.transcript_changed:
+        lines.append(f"      ~ was: {change.baseline_transcript[:70] or '—'}")
+    return [_paint(line, YELLOW, color) for line in lines]
+
+
+def render(
+    results: Sequence[ScenarioResult], color: bool = False, diff: BaselineDiff | None = None
+) -> str:
     lines: list[str] = []
     for result in results:
         mark = _paint("PASS", GREEN, color) if result.passed else _paint("FAIL", RED, color)
@@ -41,6 +65,9 @@ def render(results: Sequence[ScenarioResult], color: bool = False) -> str:
         for index in range(len(result.outcomes)):
             if result.outcomes[index].caller is not None or result.outcomes[index].transcript:
                 lines.append(_turn_line(result, index, color))
+                change = diff and diff.change(result.scenario.name, result.outcomes[index].index)
+                if change:
+                    lines.extend(_change_lines(change, color))
         for failure in result.failures:
             turn = "greeting" if failure.turn < 0 else f"turn {failure.turn + 1}"
             lines.append(_paint(f"    ✗ {turn} {failure.kind}: {failure.message}", RED, color))
@@ -48,4 +75,6 @@ def render(results: Sequence[ScenarioResult], color: bool = False) -> str:
     passed = sum(r.passed for r in results)
     total_assertions = sum(len(r.assertions) for r in results)
     lines.append(f"{passed}/{len(results)} scenarios passed, {total_assertions} assertions checked")
+    if diff is not None:
+        lines.append(f"baseline: {diff.summary()}")
     return "\n".join(lines)

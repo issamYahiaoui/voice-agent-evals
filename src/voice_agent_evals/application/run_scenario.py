@@ -15,6 +15,7 @@ from voice_agent_evals.domain.assertions import (
     check_tool_called,
     check_tool_not_called,
 )
+from voice_agent_evals.domain.baseline import ScenarioRecord, TurnRecord
 from voice_agent_evals.domain.call import CallLog, TurnOutcome
 from voice_agent_evals.domain.scenario import (
     Expectation,
@@ -60,6 +61,16 @@ class ScenarioResult:
     def stopped_in_ms(self, outcome: TurnOutcome) -> float | None:
         """How fast the agent went quiet after a cut-in, or None if it never had to stop."""
         return None if self.kept_talking(outcome) else outcome.barge_in_reaction_ms
+
+    def record(self) -> ScenarioRecord:
+        """The turns a later run is compared with: those the caller spoke in or the agent
+        answered, as the reports show them."""
+        turns = tuple(
+            TurnRecord(o.index, o.latency_ms, o.transcript)
+            for o in self.outcomes
+            if o.caller is not None or o.transcript
+        )
+        return ScenarioRecord(self.scenario.name, self.passed, turns)
 
 
 class RunScenario:

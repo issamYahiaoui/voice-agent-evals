@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 3,627 lines of Python (+ 144 CSS, 153 JavaScript, 162 Jinja) | `scc src` |
-| Test code | 1,930 lines of Python | `scc tests` |
-| Tests | 219 (90.2% line coverage, suite runs in 114.6 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 3,924 lines of Python (+ 144 CSS, 153 JavaScript, 168 Jinja) | `scc src` |
+| Test code | 2,074 lines of Python | `scc tests` |
+| Tests | 235 (90.8% line coverage, suite runs in 132.9 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 149.68 ms, p95 204.6 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `9fb50d16eab1`, 2026-12-09 |
 | Latency measurement error, loopback | p50 0.84 ms, p95 1.32 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -250,6 +250,28 @@ pipeline, and the sample LiveKit agent accepts up to eight jobs. All calls share
 keep tight latency limits at `-j 1` on small runners.
 ([ADR 13](docs/adr/0013-concurrent-calls.md))
 
+### Comparing with an earlier run
+
+`caller run --results out/results.json` writes each turn's reply latency and transcript as a
+small JSON file. Give that file to a later run as `--baseline`, and both reports say what
+changed: a turn whose latency moved by 100 ms or more (`--latency-threshold MS`), a reply
+gained or lost, and a transcript that differs after ignoring case and punctuation, with the
+earlier one beside it.
+
+```bash
+git stash && uv run caller run scenarios --results out/before.json && git stash pop
+uv run caller run scenarios --baseline out/before.json --report out/report.html
+#     turn 1      1000 ms  order 42 ships today and arrives friday.  [lookup_order]  WER 0.40
+#       ~ latency +300 ms vs baseline (700 ms)
+#   ...
+#   baseline: changed turns: 1 slower
+```
+
+A change is information, not a failure: the exit code still comes from the assertions. Turns
+are matched by scenario name and turn number, so renaming a scenario or inserting a turn
+shows up as new and not run. In CI, keep the `--results` file of `main` as an artifact and
+pass it to pull request runs. ([ADR 16](docs/adr/0016-baseline-comparison.md))
+
 ### Tool calls from OpenTelemetry spans
 
 An agent that already exports OpenTelemetry traces does not need the `caller.tool_calls` hook.
@@ -334,6 +356,10 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   LiveKit participant that only subscribes, so the call it records is the call that would have
   happened anyway. The cost: it needs a LiveKit room, and limits drafted from one call are a
   guess with headroom, not a measurement. ([ADR 15](docs/adr/0015-recording-calls.md))
+- **A baseline is a results file, not a report.** `--results` keeps only latency and
+  transcript per turn, so a baseline is a few kilobytes and can live in CI artifacts or in
+  the repo. The cost: it holds no audio, so the earlier call cannot be replayed from it.
+  ([ADR 16](docs/adr/0016-baseline-comparison.md))
 - **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
 - **Concurrency in one event loop.** `-j N` runs calls side by side as tasks, not processes;

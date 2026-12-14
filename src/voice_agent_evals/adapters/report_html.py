@@ -17,6 +17,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from voice_agent_evals.adapters.call_audio import stereo_pcm
 from voice_agent_evals.application.run_scenario import ScenarioResult
 from voice_agent_evals.domain.audio import SAMPLE_RATE
+from voice_agent_evals.domain.baseline import BaselineDiff, TurnChange
 from voice_agent_evals.domain.call import Segment
 from voice_agent_evals.domain.timeline import speech_segments
 
@@ -98,9 +99,22 @@ def _environment() -> Environment:
     )
 
 
+def _changes(result: ScenarioResult, diff: BaselineDiff | None) -> dict[int, TurnChange]:
+    if diff is None:
+        return {}
+    name = result.scenario.name
+    return {c.turn: c for c in diff.changes if c.scenario == name}
+
+
 def render_report(
-    results: Sequence[ScenarioResult], title: str = "Caller report", commit: str = ""
+    results: Sequence[ScenarioResult],
+    title: str = "Caller report",
+    commit: str = "",
+    diff: BaselineDiff | None = None,
+    baseline_commit: str = "",
 ) -> str:
+    """With `diff`, turns that differ from the baseline say how: latency moved by at least
+    the threshold, or the agent said something else (the earlier transcript is shown)."""
     width = 960.0
     scenarios: list[dict[str, object]] = []
     for result in results:
@@ -115,6 +129,8 @@ def render_report(
                 "duration_s": result.log.duration_ms / 1000.0,
                 "failed_turns": {a.turn for a in result.failures},
                 "has_wer": any(a.wer is not None for a in result.assertions),
+                "changes": _changes(result, diff),
+                "is_new": diff is not None and result.scenario.name in diff.new_scenarios,
             }
         )
     template = _environment().get_template("report.html.j2")
@@ -127,9 +143,18 @@ def render_report(
         total=len(results),
         generated=dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC"),
         commit=commit,
+        diff=diff,
+        baseline_commit=baseline_commit,
     )
 
 
-def write_report(path: Path, results: Sequence[ScenarioResult], commit: str = "") -> None:
+def write_report(
+    path: Path,
+    results: Sequence[ScenarioResult],
+    commit: str = "",
+    diff: BaselineDiff | None = None,
+    baseline_commit: str = "",
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_report(results, commit=commit), encoding="utf-8")
+    html = render_report(results, commit=commit, diff=diff, baseline_commit=baseline_commit)
+    path.write_text(html, encoding="utf-8")
