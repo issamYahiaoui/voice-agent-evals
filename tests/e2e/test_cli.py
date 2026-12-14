@@ -49,6 +49,44 @@ def test_cli_jobs_give_the_same_report_as_one_at_a_time(
         assert {**four, "run_id": ""} == {**one, "run_id": ""}  # run ids are unique per run
 
 
+def test_cli_compares_a_run_with_a_baseline(
+    tmp_path: Path, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = tmp_path / "results.json"
+    assert main(["run", str(scenarios_dir), "--results", str(results)]) == 0
+    capsys.readouterr()
+    data = json.loads(results.read_text(encoding="utf-8"))
+    order = next(s for s in data["scenarios"] if s["name"] == "order-status")
+    turn = next(t for t in order["turns"] if t["index"] == 0)
+    turn["latency_ms"] -= 300
+    turn["transcript"] = "an older reply"
+    results.write_text(json.dumps(data), encoding="utf-8")
+
+    report = tmp_path / "report.html"
+    args = ["run", str(scenarios_dir), "--baseline", str(results), "--report", str(report)]
+    assert main(args) == 0  # a change is reported, not a failure
+    out = capsys.readouterr().out
+    assert "~ latency +300 ms vs baseline" in out
+    assert "~ was: an older reply" in out
+    assert "baseline: changed turns: 1 slower, 1 with a changed transcript" in out
+    assert "was: an older reply" in report.read_text(encoding="utf-8")
+
+    args = [*args[:4], "--latency-threshold", "400"]
+    assert main(args) == 0
+    assert "baseline: changed turns: 1 with a changed transcript" in capsys.readouterr().out
+
+
+def test_cli_rejects_a_bad_baseline(
+    tmp_path: Path, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_text("[]", encoding="utf-8")
+    assert main(["run", str(scenarios_dir), "--baseline", str(bad)]) == 2
+    assert "not a caller results file" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(["run", str(scenarios_dir), "--latency-threshold", "-5"])
+
+
 @pytest.mark.parametrize("jobs", ["0", "-2", "many"])
 def test_cli_rejects_a_bad_job_count(
     jobs: str, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]

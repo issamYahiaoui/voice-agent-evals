@@ -55,6 +55,8 @@
   ul.asserts .state { margin-inline-end: var(--space-8); color: var(--ink); vertical-align: middle; }
   ul.asserts strong { color: var(--ink); font-weight: 500; }
   td.nowrap, button.seek { white-space: nowrap; }
+  main > .meta.baseline { margin: calc(-1 * var(--space-16)) 0 var(--space-24); }
+  .delta { font-family: var(--font-mono); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -70,6 +72,9 @@
   <h1>{{ title }}</h1>
   <div class="meta">Generated {{ generated }}{% if commit %} at commit <code>{{ commit }}</code>{% endif %}</div>
   <p class="summary"><strong>{{ passed }} of {{ total }}</strong> scenarios passed.</p>
+  {% if diff is not none %}
+  <p class="meta baseline">Compared with the baseline{% if baseline_commit %} at commit <code>{{ baseline_commit }}</code>{% endif %}, latency threshold {{ '%.0f' % diff.threshold_ms }} ms: {{ diff.summary() }}.</p>
+  {% endif %}
 
   {% for s in scenarios %}
   {% set r = s.result %}
@@ -78,6 +83,7 @@
       <h2>{{ r.scenario.name }}</h2>
       <span class="state {{ 'ok' if r.passed else 'fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span>
       <span class="meta">{{ r.log.transport }} · {{ '%.1f' % s.duration_s }} s call · {{ r.scenario.language }}</span>
+      {% if s.is_new %}<span class="meta">new since the baseline</span>{% endif %}
     </div>
     {% if r.scenario.description %}<div class="meta">{{ r.scenario.description }}</div>{% endif %}
     <audio controls preload="metadata" src="{{ s.audio }}" data-duration="{{ s.duration_s }}"></audio>
@@ -112,10 +118,10 @@
       {% for o in r.outcomes %}
       {% if o.caller is not none or o.transcript %}
       <tr class="{{ 'failed' if o.index in s.failed_turns }}">
-        <td>{{ 'greeting' if o.index < 0 else o.index + 1 }}{% if o.index in s.failed_turns %}<br><span class="state fail">fail</span>{% endif %}</td>
+        <td>{{ 'greeting' if o.index < 0 else o.index + 1 }}{% if o.index in s.failed_turns %}<br><span class="state fail">fail</span>{% endif %}{% set ch = s.changes.get(o.index) %}{% if ch %}<br><span class="state warn">changed</span>{% endif %}</td>
         <td dir="auto">{{ r.scenario.turns[o.index].transcript if o.index >= 0 else '' }}{% if o.caller is not none and o.caller.barge_in %} <em>({{ 'backchannel' if r.scenario.turns[o.index].barge_in.keeps_talking else 'cuts in' }})</em>{% endif %}{% if o.caller is not none and o.caller.silent %} <em>(stays silent up to {{ '%.1f' % (r.scenario.turns[o.index].silence_ms / 1000) }} s)</em>{% endif %}</td>
-        <td dir="auto">{{ o.transcript or '—' }}</td>
-        <td class="nowrap num" data-value="{{ '%.0f' % o.latency_ms if o.latency_ms is not none else '' }}">{{ '%.0f ms' % o.latency_ms if o.latency_ms is not none else '—' }}{% if r.kept_talking(o) %}<br><span class="meta">kept talking</span>{% elif r.stopped_in_ms(o) is not none %}<br><span class="meta">stopped in {{ '%.0f' % r.stopped_in_ms(o) }} ms</span>{% endif %}</td>
+        <td dir="auto">{{ o.transcript or '—' }}{% if ch and ch.transcript_changed %}<br><span class="meta was">was: {{ ch.baseline_transcript or '—' }}</span>{% endif %}</td>
+        <td class="nowrap num" data-value="{{ '%.0f' % o.latency_ms if o.latency_ms is not none else '' }}">{{ '%.0f ms' % o.latency_ms if o.latency_ms is not none else '—' }}{% if r.kept_talking(o) %}<br><span class="meta">kept talking</span>{% elif r.stopped_in_ms(o) is not none %}<br><span class="meta">stopped in {{ '%.0f' % r.stopped_in_ms(o) }} ms</span>{% endif %}{% if ch and ch.latency_changed %}<br><span class="meta delta">{{ ch.describe_latency() }} vs baseline</span>{% endif %}</td>
         {% if s.has_wer %}{% set wer = r.wer(o) %}<td class="num" data-value="{{ '%.3f' % wer if wer is not none else '' }}">{{ '%.2f' % wer if wer is not none else '—' }}</td>{% endif %}
         <td>{% for c in o.tool_calls %}<code>{{ c.name }}({{ c.arguments | tojson }})</code><br>{% endfor %}</td>
         <td class="act"><button class="seek" type="button" aria-label="Play turn {{ 'greeting' if o.index < 0 else o.index + 1 }}" title="Play from here" data-t="{{ '%.3f' % ((o.caller.start_ms if o.caller is not none else o.window_start_ms) / 1000) }}"></button></td>
