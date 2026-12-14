@@ -3,6 +3,14 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.12.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.11.0...v0.12.0) (2026-12-14)
+
+### Features
+
+* caller run --baseline marks changed turns in both reports ([feb2f51](https://github.com/issamYahiaoui/voice-agent-evals/commit/feb2f5134ad6b4c5ed4dc34c3deabaf9a1f07b58))
+* compare a run's turns with a baseline by latency and transcript ([479bc71](https://github.com/issamYahiaoui/voice-agent-evals/commit/479bc71bd2094bee9cd1a25d81f0342b7dcab133))
+* write and read a results file of per-turn latencies and transcripts ([1cbe362](https://github.com/issamYahiaoui/voice-agent-evals/commit/1cbe36240475f27e981a2f995308febac8cbddc9))
+
 ## [0.11.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.10.0...v0.11.0) (2026-12-11)
 
 ### Features
