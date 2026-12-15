@@ -132,9 +132,12 @@ async def test_with_fixture(caller):
     assert result.passed
 """
     )
-    result = pytester.runpytest("--caller-report=r.html", "-o", "asyncio_mode=auto")
+    result = pytester.runpytest(
+        "--caller-report=r.html", "--caller-report-dir=r", "-o", "asyncio_mode=auto"
+    )
     result.assert_outcomes(passed=3)
     assert (pytester.path / "r.html").exists()
+    assert len(list((pytester.path / "r" / "audio").glob("*.wav"))) == 3
 
 
 def test_cli_sends_telemetry_to_the_collector(
@@ -220,3 +223,17 @@ def test_cli_record_explains_missing_options(
 ) -> None:
     assert main(["record", *args, "--name", "x", "--out", str(tmp_path)]) == 2
     assert message in capsys.readouterr().err
+
+
+def test_cli_writes_a_report_folder(
+    tmp_path: Path, scenarios_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "report"
+    code = main(["run", str(scenarios_dir), "--transport", "loopback", "--report-dir", str(folder)])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert f"report: {folder / 'index.html'}" in out
+    html = (folder / "index.html").read_text(encoding="utf-8")
+    assert html.count("<section") == 6
+    assert "data:audio" not in html
+    assert len(list((folder / "audio").glob("*.wav"))) == 6
