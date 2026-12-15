@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 3,924 lines of Python (+ 144 CSS, 153 JavaScript, 168 Jinja) | `scc src` |
-| Test code | 2,074 lines of Python | `scc tests` |
-| Tests | 235 (90.8% line coverage, suite runs in 132.9 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 4,002 lines of Python (+ 144 CSS, 153 JavaScript, 168 Jinja) | `scc src` |
+| Test code | 2,128 lines of Python | `scc tests` |
+| Tests | 239 (90.8% line coverage, suite runs in 222.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 149.68 ms, p95 204.6 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `9fb50d16eab1`, 2026-12-09 |
 | Latency measurement error, loopback | p50 0.84 ms, p95 1.32 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -272,6 +272,21 @@ are matched by scenario name and turn number, so renaming a scenario or insertin
 shows up as new and not run. In CI, keep the `--results` file of `main` as an artifact and
 pass it to pull request runs. ([ADR 16](docs/adr/0016-baseline-comparison.md))
 
+### Reports for large suites
+
+The single-file report carries every call's audio inside it, about 1 MB per 20 s of call. For
+a large suite, `--report-dir` writes the same report as a folder instead: `index.html` plus one
+8 kHz stereo WAV per scenario in `audio/`, named by position and scenario
+(`03-barge-in.wav`). Fifty 19-second calls make 41 MB as one file and 320 KB of HTML as a folder.
+
+```bash
+uv run caller run scenarios --report-dir out/report      # opens as out/report/index.html
+pytest scenarios --caller-report-dir=out/report          # the same from the pytest plugin
+```
+
+Keep the folder together when you upload it as a CI artifact; the page has no other
+dependencies. ([ADR 17](docs/adr/0017-report-folders.md))
+
 ### Tool calls from OpenTelemetry spans
 
 An agent that already exports OpenTelemetry traces does not need the `caller.tool_calls` hook.
@@ -366,7 +381,8 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   the caller mostly waits for 20 ms ticks, so one process keeps up with several calls. The
   cost: they share a CPU with each other. ([ADR 13](docs/adr/0013-concurrent-calls.md))
 - **One HTML file per run** with the call audio embedded, so a CI artifact is enough to hear
-  a failure. ([ADR 5](docs/adr/0005-reports.md))
+  a failure. ([ADR 5](docs/adr/0005-reports.md)) Large suites write a folder with one WAV per
+  scenario instead. ([ADR 17](docs/adr/0017-report-folders.md))
 - **Results over time in Loki, not Prometheus.** A test run is a short process that exports
   once, which counters and histograms handle badly; the dashboard computes pass rate and p95
   latency from the evaluation events with LogQL.

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from voice_agent_evals import cli_record
-from voice_agent_evals.adapters.report_html import write_report
+from voice_agent_evals.adapters.report_html import write_report, write_report_dir
 from voice_agent_evals.adapters.results_json import BaselineFileError, read_baseline, write_results
 from voice_agent_evals.adapters.scenario_yaml import (
     ScenarioFileError,
@@ -72,6 +72,12 @@ def _parser() -> argparse.ArgumentParser:
         help="calls to place at once (default 1). Results and their order do not change",
     )
     run.add_argument("--report", type=Path, help="write a self-contained HTML report here")
+    run.add_argument(
+        "--report-dir",
+        type=Path,
+        help="write the HTML report as a folder here: index.html plus one WAV file per "
+        "scenario, for suites too large for one file",
+    )
     run.add_argument(
         "--trajectories", type=Path, help="write one C1 trajectory JSON per scenario here"
     )
@@ -157,6 +163,11 @@ def main(argv: list[str] | None = None) -> int:
             args.report, results, commit=args.commit, diff=diff, baseline_commit=baseline_commit
         )
         print(f"report: {args.report}")
+    if args.report_dir:
+        index = write_report_dir(
+            args.report_dir, results, commit=args.commit, diff=diff, baseline_commit=baseline_commit
+        )
+        print(f"report: {index}")
     if args.results:
         write_results(args.results, results, commit=args.commit)
         print(f"results: {args.results}")

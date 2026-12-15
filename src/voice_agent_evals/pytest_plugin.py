@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from voice_agent_evals.adapters.report_html import write_report
+from voice_agent_evals.adapters.report_html import write_report, write_report_dir
 from voice_agent_evals.adapters.scenario_yaml import is_scenario_file, load_scenario
 from voice_agent_evals.adapters.terminal_report import render
 from voice_agent_evals.adapters.trajectory import to_trajectory
@@ -42,6 +42,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
     group.addoption(
         "--caller-report", default=None, help="write an HTML report of all scenarios here"
+    )
+    group.addoption(
+        "--caller-report-dir",
+        default=None,
+        help="write the HTML report as a folder: index.html plus one WAV file per scenario",
     )
     group.addoption(
         "--caller-trajectories", default=None, help="write C1 trajectory JSON files here"
@@ -127,9 +132,13 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     results = config.stash.get(RESULTS, empty)
     if not results:
         return
+    commit = os.environ.get("GITHUB_SHA", "")[:12]
     report = config.getoption("--caller-report")
     if report:
-        write_report(Path(report), results, commit=os.environ.get("GITHUB_SHA", "")[:12])
+        write_report(Path(report), results, commit=commit)
+    report_dir = config.getoption("--caller-report-dir")
+    if report_dir:
+        write_report_dir(Path(report_dir), results, commit=commit)
     folder = config.getoption("--caller-trajectories")
     if folder:
         Path(folder).mkdir(parents=True, exist_ok=True)
