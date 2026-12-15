@@ -3,6 +3,13 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.13.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.12.0...v0.13.0) (2026-12-15)
+
+### Features
+
+* caller run --report-dir and --caller-report-dir in the pytest plugin ([6e6da65](https://github.com/issamYahiaoui/voice-agent-evals/commit/6e6da651600674afa0a08e53281c8341973f2c0d))
+* write the HTML report as a folder with one WAV file per scenario ([850108f](https://github.com/issamYahiaoui/voice-agent-evals/commit/850108f79d624cfebdbd20e1f365bd797d66b019))
+
 ## [0.12.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.11.0...v0.12.0) (2026-12-14)
 
 ### Features
