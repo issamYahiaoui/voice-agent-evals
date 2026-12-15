@@ -5,12 +5,12 @@
     "CSS": 144,
     "JavaScript": 153,
     "Jinja": 168,
-    "Python": 3924
+    "Python": 4002
   },
-  "suite_seconds": 132.9,
+  "suite_seconds": 222.7,
   "test_lines": {
     "JavaScript": 107,
-    "Python": 2074
+    "Python": 2128
   },
-  "tests": 235
+  "tests": 239
 }
