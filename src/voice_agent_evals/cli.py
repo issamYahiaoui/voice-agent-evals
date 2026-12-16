@@ -56,7 +56,9 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run scenario files (*.call.yaml)")
     run.add_argument("paths", nargs="+", type=Path, help="scenario files or directories")
     run.add_argument(
-        "--transport", choices=["loopback", "livekit", "pipecat"], help="overrides CALLER_TRANSPORT"
+        "--transport",
+        choices=["loopback", "livekit", "pipecat", "daily"],
+        help="overrides CALLER_TRANSPORT",
     )
     run.add_argument(
         "--tool-calls",

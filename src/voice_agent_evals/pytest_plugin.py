@@ -30,7 +30,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("caller", "voice agent scenarios")
     group.addoption(
         "--caller-transport",
-        choices=["loopback", "livekit", "pipecat"],
+        choices=["loopback", "livekit", "pipecat", "daily"],
         default=None,
         help="transport for *.call.yaml scenarios (default: CALLER_TRANSPORT or loopback)",
     )

@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-TransportName = Literal["loopback", "livekit", "pipecat"]
+TransportName = Literal["loopback", "livekit", "pipecat", "daily"]
 ToolCallsFrom = Literal["hook", "otel"]
 
 
@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     livekit_agent_timeout_s: float = 20.0
 
     pipecat_url: str = "ws://localhost:8765"
+
+    # Daily: a Pipecat runner's `/start` endpoint gives every call a fresh room and bot; a fixed
+    # room URL joins a bot that is already waiting there. The start URL wins when both are set.
+    daily_start_url: str | None = None
+    daily_room_url: str | None = Field(
+        default=None, validation_alias=AliasChoices("CALLER_DAILY_ROOM_URL", "DAILY_ROOM_URL")
+    )
+    daily_token: SecretStr | None = None
+    daily_agent_name: str | None = None
+    daily_agent_timeout_s: float = Field(default=20.0, gt=0, le=300)
 
     report_path: str | None = None
 

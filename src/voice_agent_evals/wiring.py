@@ -46,6 +46,39 @@ def build_transport(settings: Settings, name: TransportName | None = None) -> Tr
             from voice_agent_evals.adapters.pipecat_transport import PipecatTransport
 
             return PipecatTransport(settings.pipecat_url)
+        case "daily":
+            return build_daily_transport(settings)
+
+
+def build_daily_transport(settings: Settings) -> Transport:
+    from voice_agent_evals.adapters.daily_transport import (
+        DailyTransport,
+        FixedRoom,
+        PipecatRunnerRooms,
+        RoomSource,
+    )
+
+    rooms: RoomSource
+    if settings.daily_start_url:
+        rooms = PipecatRunnerRooms(settings.daily_start_url, settings.daily_agent_timeout_s)
+    elif settings.daily_room_url:
+        token = settings.daily_token.get_secret_value() if settings.daily_token else ""
+        rooms = FixedRoom(settings.daily_room_url, token or None)
+    else:
+        raise ConfigError(
+            "the daily transport needs CALLER_DAILY_START_URL (a Pipecat runner's /start "
+            "endpoint) or CALLER_DAILY_ROOM_URL (a room with the bot in it)"
+        )
+    try:
+        from voice_agent_evals.adapters.daily_sdk import SdkDailyCall
+    except ImportError as error:
+        raise ConfigError(
+            "the daily transport needs the daily extra: pip install 'voice-agent-evals[daily]'"
+        ) from error
+    agent_name = settings.daily_agent_name or None  # an empty value from .env means "any"
+    return DailyTransport(
+        rooms, lambda: SdkDailyCall(agent_name), agent_timeout_s=settings.daily_agent_timeout_s
+    )
 
 
 def build_span_tool_calls(settings: Settings, inner: Transport) -> Transport:
