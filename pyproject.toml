@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 livekit = ["livekit>=1.2,<2", "livekit-api>=1.0"]
 pipecat = ["pipecat-ai[websocket]>=1.17,<2"]
+daily = ["daily-python>=0.36,<1"]
 otel = [
   "opentelemetry-api>=1.45,<2",
   "opentelemetry-sdk>=1.45,<2",
@@ -73,6 +74,7 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
   "livekit: needs a LiveKit server (set LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET)",
   "pipecat: needs the pipecat extra installed",
+  "daily: needs the daily and pipecat extras and DAILY_API_KEY (creates a Daily room)",
 ]
 addopts = "-p no:cacheprovider"
 

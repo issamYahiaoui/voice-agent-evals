@@ -102,6 +102,7 @@ uv run caller run scenarios --report out/report.html</code></pre>
         <li><strong>loopback</strong>: an in-process scripted fake agent, for CI with no server and no keys.</li>
         <li><strong>livekit</strong>: joins a LiveKit room as a participant, plays the caller and records the agent.</li>
         <li><strong>pipecat</strong>: talks to a Pipecat bot over its websocket transport with the protobuf serializer.</li>
+        <li><strong>daily</strong>: joins a Daily room as a participant, for Pipecat bots on Daily, with a fresh room and bot per call from a Pipecat runner.</li>
       </ul>
       <p><code>caller run -j 4</code> places four calls at once, with the same results in the same order as one at a time.</p>
       <p><code>caller record --room &lt;room&gt; --name &lt;name&gt;</code> listens in on a real LiveKit call as a hidden participant and writes a draft scenario: one WAV per caller turn, the transcripts, and what the agent answered, to review before committing.</p>

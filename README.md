@@ -45,9 +45,9 @@ Reproduce: `make bench` (30 measured runs after 3 warm-up runs; Intel(R) Xeon(R)
 <!-- STATS:START -->
 | | Number | How it was measured |
 |---|---|---|
-| Library code | 4,002 lines of Python (+ 144 CSS, 153 JavaScript, 168 Jinja) | `scc src` |
-| Test code | 2,128 lines of Python | `scc tests` |
-| Tests | 239 (90.8% line coverage, suite runs in 222.7 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
+| Library code | 4,359 lines of Python (+ 144 CSS, 153 JavaScript, 168 Jinja) | `scc src` |
+| Test code | 2,538 lines of Python | `scc tests` |
+| Tests | 257 (90.3% line coverage, suite runs in 190.4 s) | `coverage run -m pytest`, all extras installed, no keys or servers |
 | Runtime dependencies | 5 direct | `[project].dependencies` |
 | Scenario run time | p50 149.68 ms, p95 204.6 ms | 19 s two-turn call on loopback, 30 runs; Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, commit `9fb50d16eab1`, 2026-12-09 |
 | Latency measurement error, loopback | p50 0.84 ms, p95 1.32 ms | measured minus a known 1000 ms reply delay, monotonic clock, 30 runs |
@@ -67,7 +67,8 @@ flowchart LR
   T --> L["loopback<br/>scripted fake agent<br/>virtual clock"]
   T --> K["LiveKit room<br/>your LiveKit Agents bot"]
   T --> P["Pipecat websocket<br/>your Pipecat bot"]
-  L & K & P -- "agent audio + tool calls" --> C
+  T --> D["Daily room<br/>your Pipecat bot on Daily"]
+  L & K & P & D -- "agent audio + tool calls" --> C
   C --> A["timeline analysis<br/>latency, barge-in"]
   A --> S["STT port<br/>tone fake or OpenAI-compatible"]
   S --> J["assertions<br/>judge port for meaning"]
@@ -175,11 +176,35 @@ fake_agent:
 | `loopback` | In-process scripted fake agent (`fake_agent:` in the scenario) | Nothing; this is for CI and for testing Caller itself |
 | `livekit` | Joins a fresh room as participant `caller`, publishes the WAV as its microphone, subscribes to the agent | Tool calls as text streams on `caller.tool_calls` (5 lines, see [`examples/livekit_agent`](examples/livekit_agent/agent.py)), or nothing but an OTLP exporter with `--tool-calls otel` |
 | `pipecat` | Websocket client to Pipecat's websocket transports (FastAPI or single-client server) with `ProtobufFrameSerializer` | Tool calls as transport messages (see [`examples/pipecat_bot`](examples/pipecat_bot/bot.py)) |
+| `daily` | Joins a Daily room with the Daily Python SDK, sends the WAV as its microphone, listens to the bot's microphone | Tool calls as transport messages, which Daily delivers as app messages (see [`examples/pipecat_bot/daily_bot.py`](examples/pipecat_bot/daily_bot.py)) |
 
 ```bash
 docker compose up        # LiveKit dev server + sample agent + the caller; writes out/report.html
 uv run caller run scenarios/order_status.call.yaml --transport pipecat   # against a running bot
 ```
+
+#### Pipecat bots on Daily
+
+Many Pipecat bots take calls in Daily rooms through `DailyTransport` rather than a websocket.
+The `daily` transport (`pip install 'voice-agent-evals[daily]'`) joins the room as a participant
+named `Caller`. Each call needs a room with a bot in it, from one of two places:
+
+- `CALLER_DAILY_START_URL`: a Pipecat runner's `/start` endpoint. Every call posts
+  `{"transport": "daily", "createDailyRoom": true}` and joins the fresh room and bot it gets
+  back, so `-j 4` works. The runner holds the Daily API key; the caller needs none.
+- `CALLER_DAILY_ROOM_URL` (or `DAILY_ROOM_URL`), with `CALLER_DAILY_TOKEN` for a private room:
+  one room whose bot is already waiting. One call at a time, and only while the bot stays.
+
+The bot is the first other participant in the room, or the one named `CALLER_DAILY_AGENT_NAME`.
+
+```bash
+CALLER_DAILY_START_URL=http://localhost:7860/start \
+  uv run caller run scenarios/order_status.call.yaml --transport daily
+```
+
+The integration test runs the sample bot on Pipecat's `DailyTransport` in a short-lived room it
+creates, so it needs `DAILY_API_KEY` and is skipped without it; the unit tests run the transport
+against a fake Daily call on virtual time. ([ADR 18](docs/adr/0018-daily-transport.md))
 
 For a real agent, set `CALLER_STT=openai` (any OpenAI-compatible transcription endpoint, with
 `CALLER_OPENAI_BASE_URL` and `CALLER_OPENAI_API_KEY`) and `CALLER_JUDGE=openai` for `meaning`
@@ -309,7 +334,8 @@ delivers seconds later is fine; after the last turn the caller waits `CALLER_OTL
 (2 s) for late spans. The agent and the caller must share a clock (same host, or NTP).
 Arguments are only in spans when the agent records content: LiveKit Agents does by default
 (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`); without them, `tool_called` can check
-the name only. Pipecat and loopback calls carry no room id, so this mode needs LiveKit for now.
+the name only. Pipecat, Daily and loopback calls carry no room id, so this mode needs LiveKit for
+now.
 ([ADR 10](docs/adr/0010-tool-calls-from-spans.md))
 
 `caller run --trajectories DIR` writes each call as a C1 trajectory for
@@ -375,7 +401,7 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
   transcript per turn, so a baseline is a few kilobytes and can live in CI artifacts or in
   the repo. The cost: it holds no audio, so the earlier call cannot be replayed from it.
   ([ADR 16](docs/adr/0016-baseline-comparison.md))
-- **Ports and adapters.** The LiveKit and Pipecat SDKs are optional extras behind one
+- **Ports and adapters.** The LiveKit, Pipecat and Daily SDKs are optional extras behind one
   transport port. ([ADR 1](docs/adr/0001-ports-and-transports.md))
 - **Concurrency in one event loop.** `-j N` runs calls side by side as tasks, not processes;
   the caller mostly waits for 20 ms ticks, so one process keeps up with several calls. The
@@ -398,7 +424,7 @@ with Playwright. ([ADR 7](docs/adr/0007-browser-playground.md))
 
 | | Caller | [voicecheck](https://github.com/sujitnoronha/voicecheck) | [Pipecat evals](https://github.com/pipecat-ai/pipecat/tree/main/src/pipecat/evals) | [LiveKit Agents testing](https://docs.livekit.io/testing/unit-tests/) |
 |---|---|---|---|---|
-| Frameworks | LiveKit and Pipecat, one scenario format | LiveKit, Daily/Pipecat, VAPI, Retell | Pipecat | LiveKit Agents |
+| Frameworks | LiveKit and Pipecat (websocket or Daily), one scenario format | LiveKit, Daily/Pipecat, VAPI, Retell | Pipecat | LiveKit Agents |
 | Caller input | Committed WAV recordings | TTS at test time, or a WAV file provider | Synthesised text, or recorded audio per turn | Text (`session.run(user_input=...)`) |
 | Runs with no keys and no server | Yes, scripted fake agent on virtual time | Echo transport with canned replies | Needs a Pipecat bot | Needs an LLM for the agent and judge |
 | Latency and barge-in assertions | Yes, with the measurement error benchmarked | Yes (first byte, interrupt) | Event-level checks | No audio timing (text turns) |
