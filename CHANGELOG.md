@@ -3,6 +3,12 @@
 All notable changes are recorded here by semantic-release from the conventional commits on
 `main`. Versions stay below 1.0.0 until the public API is stable.
 
+## [0.14.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.13.0...v0.14.0) (2026-12-16)
+
+### Features
+
+* daily transport for Pipecat bots that take calls in Daily rooms ([da0e9fc](https://github.com/issamYahiaoui/voice-agent-evals/commit/da0e9fcb67ca133d5c4d42d0108752dd12edac83))
+
 ## [0.13.0](https://github.com/issamYahiaoui/voice-agent-evals/compare/v0.12.0...v0.13.0) (2026-12-15)
 
 ### Features
