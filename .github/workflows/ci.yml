@@ -40,6 +40,10 @@ jobs:
       - run: make lint
       - run: make typecheck
       - run: make test-cov
+        env:
+          # Optional: with it, the Daily integration test runs in a short-lived room; without
+          # it (forks, or the secret unset) that test is skipped.
+          DAILY_API_KEY: ${{ secrets.DAILY_API_KEY }}
       - name: HTML report of the bundled scenarios
         run: make report
       - uses: actions/upload-artifact@v7
